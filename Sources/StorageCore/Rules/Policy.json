@@ -1,0 +1,14 @@
+{
+  "schemaVersion": 1,
+  "databaseVersion": "2026.10.08.1",
+  "neverTouchRuleSet": "NEVER_TOUCH_V2",
+  "validatedAutomaticMacOSVersions": [],
+  "validatedApplicationVersions": {},
+  "safeCleaningRules": [],
+  "cloudRules": [],
+  "developerRules": [],
+  "updatePolicy": "bundled-only-no-downloaded-code",
+  "defaultArchiveMode": "suggest",
+  "defaultRiskBudget": "conservative",
+  "developmentStage": "shadow"
+}

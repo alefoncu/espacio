@@ -1,0 +1,318 @@
+{
+  "schemaVersion": 1,
+  "ruleVersion": "2026.10.07.1",
+  "locations": [
+    {
+      "path": "Library/Caches",
+      "category": "Cachés",
+      "meaning": "Caché sin propietario verificado",
+      "bundleIDs": [],
+      "regenerable": false
+    },
+    {
+      "path": "Library/Logs",
+      "category": "Registros",
+      "meaning": "Registro: distinguir activo de rotado",
+      "bundleIDs": [],
+      "regenerable": false
+    },
+    {
+      "path": ".Trash",
+      "category": "Papelera",
+      "meaning": "Papelera: mover aquí no libera espacio",
+      "bundleIDs": [],
+      "regenerable": false
+    },
+    {
+      "path": "Downloads",
+      "category": "Descargas",
+      "meaning": "Descargas personales, nunca desechables por ubicación",
+      "bundleIDs": [],
+      "regenerable": false
+    },
+    {
+      "path": "Library/Application Support",
+      "category": "Datos de aplicaciones",
+      "meaning": "Datos persistentes de aplicaciones",
+      "bundleIDs": [],
+      "regenerable": false
+    },
+    {
+      "path": "Library/Containers",
+      "category": "Contenedores",
+      "meaning": "Datos administrados por aplicaciones",
+      "bundleIDs": [],
+      "regenerable": false
+    },
+    {
+      "path": "Library/Group Containers",
+      "category": "Contenedores compartidos",
+      "meaning": "Datos compartidos; no inferir restos",
+      "bundleIDs": [],
+      "regenerable": false
+    },
+    {
+      "path": "Library/Developer",
+      "category": "Desarrollo",
+      "meaning": "Datos de desarrollo",
+      "bundleIDs": [],
+      "regenerable": false
+    },
+    {
+      "path": "Library/Developer/Xcode/DerivedData",
+      "category": "Desarrollo",
+      "meaning": "DerivedData",
+      "bundleIDs": [
+        "com.apple.dt.Xcode"
+      ],
+      "regenerable": true
+    },
+    {
+      "path": "Library/Developer/Xcode/Archives",
+      "category": "Desarrollo",
+      "meaning": "Archivos de distribución y símbolos: conservar",
+      "bundleIDs": [
+        "com.apple.dt.Xcode"
+      ],
+      "regenerable": false
+    },
+    {
+      "path": "Library/Developer/CoreSimulator",
+      "category": "Desarrollo",
+      "meaning": "Dispositivos y runtimes: contextual",
+      "bundleIDs": [
+        "com.apple.dt.Xcode"
+      ],
+      "regenerable": false
+    },
+    {
+      "path": "Library/Application Support/MobileSync/Backup",
+      "category": "Copias de iPhone",
+      "meaning": "Copias de seguridad: no eliminar la única o última",
+      "bundleIDs": [],
+      "regenerable": false
+    },
+    {
+      "path": "Library/CloudStorage",
+      "category": "iCloud y proveedores",
+      "meaning": "File Provider: solo metadatos",
+      "bundleIDs": [],
+      "regenerable": false
+    },
+    {
+      "path": "Library/Mobile Documents",
+      "category": "iCloud y proveedores",
+      "meaning": "iCloud: verificar sincronización",
+      "bundleIDs": [],
+      "regenerable": false
+    },
+    {
+      "path": ".npm",
+      "category": "Gestores de paquetes",
+      "meaning": "Descargas npm",
+      "bundleIDs": [],
+      "regenerable": false
+    },
+    {
+      "path": "Library/pnpm/store",
+      "category": "Gestores de paquetes",
+      "meaning": "Store pnpm",
+      "bundleIDs": [],
+      "regenerable": false
+    },
+    {
+      "path": "Library/Caches/Yarn",
+      "category": "Gestores de paquetes",
+      "meaning": "Caché Yarn",
+      "bundleIDs": [],
+      "regenerable": false
+    },
+    {
+      "path": ".gradle/caches",
+      "category": "Gestores de paquetes",
+      "meaning": "Cachés Gradle",
+      "bundleIDs": [],
+      "regenerable": false
+    },
+    {
+      "path": ".m2/repository",
+      "category": "Gestores de paquetes",
+      "meaning": "Repositorio Maven",
+      "bundleIDs": [],
+      "regenerable": false
+    },
+    {
+      "path": "Library/Caches/org.swift.swiftpm",
+      "category": "Gestores de paquetes",
+      "meaning": "Caché SwiftPM",
+      "bundleIDs": [],
+      "regenerable": false
+    },
+    {
+      "path": "Library/Caches/CocoaPods",
+      "category": "Gestores de paquetes",
+      "meaning": "Caché CocoaPods",
+      "bundleIDs": [],
+      "regenerable": false
+    },
+    {
+      "path": "Library/Caches/pip",
+      "category": "Gestores de paquetes",
+      "meaning": "Caché pip",
+      "bundleIDs": [],
+      "regenerable": false
+    },
+    {
+      "path": ".cargo/registry",
+      "category": "Gestores de paquetes",
+      "meaning": "Registro Cargo",
+      "bundleIDs": [],
+      "regenerable": false
+    },
+    {
+      "path": ".conda",
+      "category": "Gestores de paquetes",
+      "meaning": "Entornos Conda",
+      "bundleIDs": [],
+      "regenerable": false
+    },
+    {
+      "path": ".cache/uv",
+      "category": "Gestores de paquetes",
+      "meaning": "Caché uv",
+      "bundleIDs": [],
+      "regenerable": false
+    },
+    {
+      "path": "Library/Caches/Homebrew",
+      "category": "Gestores de paquetes",
+      "meaning": "Descargas Homebrew",
+      "bundleIDs": [],
+      "regenerable": false
+    },
+    {
+      "path": ".gem",
+      "category": "Gestores de paquetes",
+      "meaning": "Gemas Ruby",
+      "bundleIDs": [],
+      "regenerable": false
+    },
+    {
+      "path": "Library/Containers/com.docker.docker",
+      "category": "Docker",
+      "meaning": "Docker: usar API soportada; volúmenes persistentes protegidos",
+      "bundleIDs": [
+        "com.docker.docker"
+      ],
+      "regenerable": false
+    },
+    {
+      "path": ".docker",
+      "category": "Docker",
+      "meaning": "Docker: usar API soportada; volúmenes persistentes protegidos",
+      "bundleIDs": [
+        "com.docker.docker"
+      ],
+      "regenerable": false
+    },
+    {
+      "path": "Parallels",
+      "category": "Máquinas virtuales",
+      "meaning": "Discos y snapshots de VM: proteger",
+      "bundleIDs": [],
+      "regenerable": false
+    },
+    {
+      "path": "Virtual Machines.localized",
+      "category": "Máquinas virtuales",
+      "meaning": "Discos y snapshots de VM: proteger",
+      "bundleIDs": [],
+      "regenerable": false
+    },
+    {
+      "path": "Library/Containers/com.utmapp.UTM",
+      "category": "Máquinas virtuales",
+      "meaning": "Discos y snapshots de VM: proteger",
+      "bundleIDs": [],
+      "regenerable": false
+    },
+    {
+      "path": ".ollama/models",
+      "category": "Modelos de IA",
+      "meaning": "Pesos intencionales, salidas personales y descargas parciales diferenciados",
+      "bundleIDs": [],
+      "regenerable": false
+    },
+    {
+      "path": ".cache/huggingface",
+      "category": "Modelos de IA",
+      "meaning": "Pesos intencionales, salidas personales y descargas parciales diferenciados",
+      "bundleIDs": [],
+      "regenerable": false
+    },
+    {
+      "path": ".cache/lm-studio",
+      "category": "Modelos de IA",
+      "meaning": "Pesos intencionales, salidas personales y descargas parciales diferenciados",
+      "bundleIDs": [],
+      "regenerable": false
+    },
+    {
+      "path": "Library/Application Support/LM Studio",
+      "category": "Modelos de IA",
+      "meaning": "Pesos intencionales, salidas personales y descargas parciales diferenciados",
+      "bundleIDs": [],
+      "regenerable": false
+    },
+    {
+      "path": ".lmstudio",
+      "category": "Modelos de IA",
+      "meaning": "Pesos intencionales, salidas personales y descargas parciales diferenciados",
+      "bundleIDs": [],
+      "regenerable": false
+    },
+    {
+      "path": "Library/Application Support/ComfyUI",
+      "category": "Modelos de IA",
+      "meaning": "Pesos intencionales, salidas personales y descargas parciales diferenciados",
+      "bundleIDs": [],
+      "regenerable": false
+    },
+    {
+      "path": "Library/Application Support/Adobe",
+      "category": "Creación y medios",
+      "meaning": "Proyectos, medios y cachés requieren analizador específico",
+      "bundleIDs": [
+        "com.adobe.PremierePro"
+      ],
+      "regenerable": false
+    },
+    {
+      "path": "Movies/Final Cut Backups",
+      "category": "Creación y medios",
+      "meaning": "Proyectos, medios y cachés requieren analizador específico",
+      "bundleIDs": [
+        "com.apple.FinalCut"
+      ],
+      "regenerable": false
+    },
+    {
+      "path": "Library/Application Support/Blackmagic Design",
+      "category": "Creación y medios",
+      "meaning": "Proyectos, medios y cachés requieren analizador específico",
+      "bundleIDs": [
+        "com.blackmagic-design.DaVinciResolve"
+      ],
+      "regenerable": false
+    },
+    {
+      "path": "Music/Audio Music Apps",
+      "category": "Creación y medios",
+      "meaning": "Proyectos, medios y cachés requieren analizador específico",
+      "bundleIDs": [
+        "com.apple.logic10"
+      ],
+      "regenerable": false
+    }
+  ]
+}

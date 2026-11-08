@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024">
+<!-- Hallmark · pre-emit critique: P5 H5 E5 S5 R5 V4 · Native macOS utility, silver drive / cyan field. Lighting is supplied by Icon Composer. -->
+<defs>
+  <linearGradient id="aluminium" x1="0" y1="0" x2="0.25" y2="1">
+    <stop offset="0" stop-color="#FCFEFF"/>
+    <stop offset="0.55" stop-color="#E2EDF2"/>
+    <stop offset="1" stop-color="#B4C9D4"/>
+  </linearGradient>
+</defs>
+<rect x="176" y="446" width="672" height="326" rx="76" fill="url(#aluminium)"/>
+<path d="M176 678H848V696Q848 772 772 772H252Q176 772 176 696Z" fill="#829EAF" fill-opacity="0.12"/>
+<path d="M208 678H816" fill="none" stroke="#7895A5" stroke-opacity="0.28" stroke-width="3"/>
+<rect x="242" y="716" width="76" height="10" rx="5" fill="#56778B"/>
+<circle cx="778" cy="721" r="9" fill="#26BAA8"/>
+</svg>

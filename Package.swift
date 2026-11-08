@@ -1,0 +1,3 @@
+// swift-tools-version: 6.0
+import PackageDescription
+let package = Package(name: "StorageAutopilot", platforms: [.macOS(.v14)], products: [.library(name: "StorageCore", targets: ["StorageCore"]), .executable(name: "StorageAutopilot", targets: ["StorageAutopilot"]), .executable(name: "StorageWidget", targets: ["StorageWidget"])], targets: [.target(name: "StorageCore", resources: [.process("Rules/Knowledge.json"), .process("Rules/Policy.json")]), .executableTarget(name: "StorageAutopilot", dependencies: ["StorageCore"]), .executableTarget(name: "StorageWidget", linkerSettings: [.unsafeFlags(["-Xlinker", "-e", "-Xlinker", "_NSExtensionMain"])]), .testTarget(name: "StorageCoreTests", dependencies: ["StorageCore"])])
