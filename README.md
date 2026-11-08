@@ -60,9 +60,12 @@ La cobertura es parcial por diseño: zonas sensibles omitidas, proveedores, paqu
 ```sh
 ./scripts/build-app.sh
 swift test --scratch-path /tmp/storage-autopilot-v2
+./scripts/check-touchbar.sh
 ```
 
 Requiere Swift 6, SDK actual de macOS y macOS 14+. El bundle incluye las reglas y Hardened Runtime; distribución externa necesita Developer ID y notarización. La firma Apple Development local no se presenta como Developer ID ni como notarización. No se debilitan requisitos de firma ni se cambian permisos de macOS por código.
+
+La Touch Bar usa controles AppKit nativos: navegación con selección visible, acción contextual, progreso y selección de archivos mediante un popover. Las pestañas de «Lo que más ocupa» se sincronizan con la ventana. Las barras principales se pueden personalizar desde View → Customize Touch Bar; las revisiones conservan siempre sus acciones de aprobación. La comprobación aislada de Touch Bar verifica callbacks, selección vacía, actualizaciones, foco y restauración de barras sin analizar ni limpiar datos reales.
 
 El script imprime la ruta del bundle firmado, generado en un directorio temporal local para evitar que los atributos de sincronización de Escritorio invaliden la firma.
 

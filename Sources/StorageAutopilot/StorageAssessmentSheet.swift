@@ -78,9 +78,13 @@ struct StorageAssessmentSheet: View {
         }
         .frame(maxWidth: .infinity)
         .interactiveDismissDisabled()
-        .touchBar {
-            Button("Analizar de nuevo", action: rescan)
-            Button("Continuar", action: close).touchBarItemPrincipal()
-        }
+        .background(NativeTouchBar(layout: .init(name: "assessment", elements: [
+            .button(.init(id: .rescan, title: "Reanalizar", symbol: "arrow.clockwise")),
+            .status(.init(text: "\(assessment.findings.count) recomendaciones", symbol: "list.bullet.clipboard")),
+            .button(.init(id: .close, title: "Continuar", symbol: "checkmark", emphasis: .primary))
+        ], principal: .close)) { id, _ in
+            if id == .close { close() }
+            if id == .rescan { rescan() }
+        }.frame(width: 0, height: 0))
     }
 }

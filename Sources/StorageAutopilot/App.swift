@@ -375,6 +375,7 @@ extension Notification.Name { static let storageAutopilotSelectSection = Notific
 struct HomeView: View {
     @State private var model = AppModel()
     @State private var selection: SidebarItem? = .overview
+    @State private var consumersTab: ConsumersTab = .map
     @State private var windowSize = CGSize(width: 900, height: 620)
     @Environment(\.scenePhase) private var phase
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -540,41 +541,70 @@ struct HomeView: View {
         case .consumers:
             ConsumersView(consumers: model.consumers, files: model.largeFiles, loading: model.loadingConsumers, current: model.consumersProgress,
                           blocked: model.needsAccess ? .access : (model.scanning && model.consumers.isEmpty && !model.loadingConsumers ? .busy : nil),
-                          grantAccess: { model.permissions() }, rescan: { model.loadConsumers() })
+                          grantAccess: { model.permissions() }, rescan: { model.loadConsumers() }, tab: $consumersTab)
                 .navigationTitle("Lo que más ocupa")
         case .history:
             HistoryView(samples: model.samples, cleanings: model.cleaningLog).navigationTitle("Historial")
         }
     }
-    private var touchBarControls: some View {
-        Group {
-            Button { selection = .overview } label: {
-                Label("Limpieza", systemImage: "sparkles")
-            }
-            Button { selection = .consumers } label: {
-                Label("Lo que más ocupa", systemImage: "chart.pie.fill")
-            }
-            Button { selection = .history } label: {
-                Label("Historial", systemImage: "clock.arrow.circlepath")
-            }
-            if model.scanning {
-                Text(model.progress > 0 ? min(1, model.progress).formatted(.percent.precision(.fractionLength(0))) : status)
-                    .monospacedDigit()
-                Button("Detener") { model.cancel() }
-                    .touchBarItemPrincipal()
-            } else {
-                Button(actionTitle) { selection = .overview; model.primaryAction() }
-                    .disabled(model.checkingAccess)
-                    .touchBarItemPrincipal()
-                if selection == .consumers {
-                    Button("Actualizar") { model.loadConsumers() }
-                        .disabled(model.needsAccess || model.loadingConsumers)
-                }
-            }
+    private var touchBarLayout: TouchBarLayout {
+        let available = model.activeSheet == nil && !model.details
+        let sections: [SidebarItem] = [.overview, .consumers, .history]
+        var elements: [TouchBarElement] = [.segments(.init(
+            id: .navigation, labels: ["Limpieza", "Lo que más ocupa", "Historial"],
+            symbols: ["sparkles", "chart.pie", "clock.arrow.circlepath"],
+            selected: sections.firstIndex(of: selection ?? .overview) ?? 0, enabled: available))]
+        if model.scanning {
+            let operation = model.executing ? "Limpiando" : (model.message.hasPrefix("Restaurando") ? "Restaurando" : "Analizando")
+            let percentage = min(1, max(0, model.progress)).formatted(.percent.precision(.fractionLength(0)))
+            elements += [
+                .status(.init(text: model.progress > 0 ? operation + " · " + percentage : operation,
+                              symbol: model.executing ? "sparkles" : "magnifyingglass",
+                              progress: model.progress > 0 ? model.progress : -1,
+                              accessibilityLabel: operation + ", " + progressDetail)),
+                .button(.init(id: .primary, title: model.stopped ? "Deteniendo…" : "Detener", symbol: "stop.fill",
+                              enabled: available && !model.stopped))
+            ]
+            return .init(name: "operation", elements: elements)
         }
-        // A presented sheet owns its controls; never start another operation behind it.
-        .disabled(model.activeSheet != nil || model.details)
-        .labelStyle(.iconOnly)
+        switch selection ?? .overview {
+        case .overview:
+            if let capacity = model.capacity {
+                elements.append(.status(.init(text: bytes(capacity.available) + " libres", symbol: "internaldrive")))
+            }
+            let title = model.needsAccess ? "Abrir Ajustes" : (model.assessment != nil ? "Ver análisis" : (model.stopped ? "Continuar" : "Analizar"))
+            elements.append(.button(.init(id: .primary, title: title,
+                                         symbol: model.needsAccess ? "lock.open" : "sparkle.magnifyingglass",
+                                         enabled: available && !model.checkingAccess, emphasis: .primary)))
+        case .consumers:
+            elements.append(.segments(.init(id: .viewMode, labels: ["Carpetas", "Apps", "Archivos"],
+                                            selected: ConsumersTab.allCases.firstIndex(of: consumersTab) ?? 0, enabled: available)))
+            elements.append(.button(.init(id: .primary, title: model.loadingConsumers ? "Midiendo…" : "Actualizar", symbol: "arrow.clockwise",
+                                          enabled: available && !model.loadingConsumers && !model.needsAccess)))
+        case .history:
+            elements.append(.status(.init(text: "\(model.cleaningLog.count) limpiezas", symbol: "clock.arrow.circlepath")))
+            elements.append(.button(.init(id: .primary, title: "Actualizar", symbol: "arrow.clockwise", enabled: available)))
+        }
+        return .init(name: "main.\(selection ?? .overview)", elements: elements, customizable: true)
+    }
+    private func touchBarAction(_ id: TouchBarID, _ index: Int) {
+        guard model.activeSheet == nil, !model.details else { return }
+        switch id {
+        case .navigation:
+            let sections: [SidebarItem] = [.overview, .consumers, .history]
+            if sections.indices.contains(index) { selection = sections[index] }
+        case .viewMode:
+            if ConsumersTab.allCases.indices.contains(index) { consumersTab = ConsumersTab.allCases[index] }
+        case .primary:
+            if model.scanning { if !model.stopped { model.cancel() }; return }
+            guard !model.checkingAccess else { return }
+            switch selection ?? .overview {
+            case .overview: model.primaryAction()
+            case .consumers: if !model.needsAccess && !model.loadingConsumers { model.loadConsumers() }
+            case .history: model.openHistory()
+            }
+        default: break
+        }
     }
     var body: some View {
         NavigationSplitView {
@@ -594,7 +624,7 @@ struct HomeView: View {
                 .navigationSubtitle(status)
         }
         .frame(minWidth: 680, minHeight: 480)
-        .touchBar { touchBarControls }
+        .background(NativeTouchBar(layout: touchBarLayout, action: touchBarAction).frame(width: 0, height: 0))
         .background(GeometryReader { proxy in
             Color.clear.onAppear { windowSize = proxy.size }.onChange(of: proxy.size) { _, size in windowSize = size }
         })
@@ -774,6 +804,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     func applicationDidFinishLaunching(_ notification: Notification) {
         Task { @MainActor in LowSpaceMonitor.shared.start() }
         NSApplication.shared.appearance = nil
+        NSTouchBar.isAutomaticCustomizeTouchBarMenuItemEnabled = true
         // Use the bundle's layered Icon Composer asset so macOS can apply its
         // native lighting and appearance. CFBundleIconFile supplies the legacy fallback.
     }

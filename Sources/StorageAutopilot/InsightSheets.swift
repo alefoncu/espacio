@@ -41,9 +41,10 @@ struct CleanedSummarySheet: View {
             Divider()
             HStack { Spacer(); Button("OK") { close() }.keyboardShortcut(.defaultAction).hoverLift(1.03) }.padding(16)
         }
-        .touchBar {
-            Button("OK", action: close).touchBarItemPrincipal()
-        }
+        .background(NativeTouchBar(layout: .init(name: "cleaned", elements: [
+            .status(.init(text: bytesText(result.measurement.actualFreedBytes) + " recuperados", symbol: "checkmark.circle")),
+            .button(.init(id: .close, title: "Listo", symbol: "checkmark", emphasis: .primary))
+        ], principal: .close)) { id, _ in if id == .close { close() } }.frame(width: 0, height: 0))
     }
 }
 
@@ -117,7 +118,7 @@ struct ConsumersView: View {
     let blocked: ConsumersBlock?
     let grantAccess: () -> Void
     let rescan: () -> Void
-    @State private var tab: ConsumersTab = .map
+    @Binding var tab: ConsumersTab
     private var apps: [SpaceConsumer] { consumers.filter(\.isApplication) }
     private var data: [SpaceConsumer] { consumers.filter { !$0.isApplication } }
     private func row(title: String, size: String, note: String, noteColor: Color = .secondary, url: URL) -> some View {

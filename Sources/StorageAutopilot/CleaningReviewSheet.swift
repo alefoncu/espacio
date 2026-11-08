@@ -23,7 +23,7 @@ struct CleaningReviewSheet: View {
     private func toggleSelection() {
         selected = selected.count == review.candidates.count ? [] : Set(review.candidates.map(\.id))
     }
-    // Share the exact selection, action and disabled state between screen and Touch Bar.
+    // The on-screen and native Touch Bar actions use the same selected IDs.
     @ViewBuilder private var approvalButton: some View {
         if review.movesToTrash {
             Button("Mover a la Papelera") { approve(selected) }
@@ -37,6 +37,21 @@ struct CleaningReviewSheet: View {
             Button(review.kind == .npmCache ? "Limpiar caché" : "Eliminar definitivamente", role: .destructive) { approve(selected) }
                 .buttonStyle(.borderedProminent).tint(.red).disabled(selected.isEmpty).hoverLift(1.04, glow: .red)
         }
+    }
+    private var reviewTouchBar: TouchBarLayout {
+        var elements: [TouchBarElement] = [.button(.init(id: .keep, title: "Conservar"))]
+        if review.kind != .npmCache {
+            elements.append(.selection(title: "\(selected.count) seleccionados", buttons: [
+                .init(id: .selectAll, title: "Seleccionar todo", symbol: "checkmark.circle.fill", enabled: selected.count != review.candidates.count),
+                .init(id: .selectNone, title: "Deseleccionar todo", symbol: "circle", enabled: !selected.isEmpty)
+            ]))
+        }
+        elements.append(.status(.init(text: bytes(selectedBytes), symbol: "doc.on.doc",
+                                     accessibilityLabel: "\(selected.count) elementos, \(bytes(selectedBytes)) seleccionados")))
+        let title = review.movesToTrash ? "A la Papelera" : (review.kind == .regenerable ? "Liberar espacio" : (review.kind == .npmCache ? "Limpiar caché" : "Eliminar definitivamente"))
+        elements.append(.button(.init(id: .primary, title: title, symbol: review.movesToTrash ? "trash" : (review.kind == .regenerable ? "sparkles" : "trash.fill"),
+                                     enabled: !selected.isEmpty, emphasis: review.movesToTrash || review.kind == .regenerable ? .primary : .destructive)))
+        return .init(name: "review.\(review.kind)", elements: elements)
     }
     var body: some View {
         VStack(spacing: 0) {
@@ -91,14 +106,15 @@ struct CleaningReviewSheet: View {
         }
         .frame(maxWidth: .infinity)
         .interactiveDismissDisabled()
-        .touchBar {
-            Button("Conservar", action: keep)
-            if review.kind != .npmCache {
-                Button(selected.count == review.candidates.count ? "Deseleccionar todo" : "Seleccionar todo", action: toggleSelection)
+        .background(NativeTouchBar(layout: reviewTouchBar) { id, _ in
+            switch id {
+            case .keep: keep()
+            case .selectAll: selected = Set(review.candidates.map(\.id))
+            case .selectNone: selected = []
+            case .primary: if !selected.isEmpty { approve(selected) }
+            default: break
             }
-            Text("\(selected.count) · \(bytes(selectedBytes))").monospacedDigit()
-            approvalButton
-        }
+        }.frame(width: 0, height: 0))
         .onAppear {
             if review.kind == .npmCache { selected = Set(review.candidates.map(\.id)) }
             if review.kind == .regenerable { selected = Set(review.candidates.filter { $0.evidence.contains("PRESELECTED") }.map(\.id)) }
