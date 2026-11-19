@@ -7,6 +7,8 @@ struct CapacityEntry: TimelineEntry {
     let available: Int64?
     let total: Int64?
     let volumeName: String
+    /// Lo que la app estima que podría liberar sin tocar archivos personales; la app lo escribe en un JSON.
+    var recoverable: Int64? = nil
 
     var freeFraction: Double { guard let available, let total, total > 0 else { return 0 }; return min(1, max(0, Double(available) / Double(total))) }
     var used: Int64? { guard let available, let total else { return nil }; return max(0, total - available) }
@@ -29,6 +31,17 @@ struct CapacityEntry: TimelineEntry {
         return (parts.first ?? "—", parts.count > 1 ? parts[1] : "")
     }
 
+    /// Lee la sugerencia que escribe la app. El widget está en sandbox: la ruta real del usuario se obtiene con getpwuid
+    /// y el acceso de solo lectura a esa carpeta lo concede la excepción de Widget.entitlements.
+    static func readRecoverable() -> Int64? {
+        guard let entry = getpwuid(getuid()), let dir = entry.pointee.pw_dir else { return nil }
+        let url = URL(fileURLWithPath: String(cString: dir)).appendingPathComponent("Library/Application Support/Espacio/widget-suggestion.json")
+        struct Payload: Decodable { let updated: Date; let recoverableBytes: Int64 }
+        let decoder = JSONDecoder(); decoder.dateDecodingStrategy = .iso8601
+        guard let data = try? Data(contentsOf: url), let payload = try? decoder.decode(Payload.self, from: data),
+              Date().timeIntervalSince(payload.updated) < 24 * 3600, payload.recoverableBytes >= 200_000_000 else { return nil }
+        return payload.recoverableBytes
+    }
     static func current(date: Date = Date()) -> CapacityEntry {
         var url = URL(fileURLWithPath: "/")
         url.removeAllCachedResourceValues()
@@ -37,7 +50,7 @@ struct CapacityEntry: TimelineEntry {
         guard let total = values?.volumeTotalCapacity, let free = values?.volumeAvailableCapacity, total > 0, free >= 0, free <= total else {
             return CapacityEntry(date: date, available: nil, total: nil, volumeName: name)
         }
-        return CapacityEntry(date: date, available: Int64(free), total: Int64(total), volumeName: name)
+        return CapacityEntry(date: date, available: Int64(free), total: Int64(total), volumeName: name, recoverable: readRecoverable())
     }
     static let sample = CapacityEntry(date: .now, available: 48_000_000_000, total: 245_000_000_000, volumeName: "Macintosh HD")
 }
@@ -144,6 +157,7 @@ struct SmallView: View {
 
 struct DetailsView: View {
     let entry: CapacityEntry
+    var showSuggestion = false
     private var usedLegend: some View { Legend(color: entry.palette[0], title: "Usado", value: entry.used.map(CapacityEntry.bytes) ?? "—") }
     private var freeLegend: some View { Legend(color: Color.secondary.opacity(0.4), title: "Libre", value: entry.available.map(CapacityEntry.bytes) ?? "—") }
     var body: some View {
@@ -162,6 +176,10 @@ struct DetailsView: View {
                 HStack(spacing: 10) { usedLegend; freeLegend }
                 VStack(alignment: .leading, spacing: 3) { usedLegend; freeLegend }
             }
+            if showSuggestion, let recoverable = entry.recoverable {
+                Label("Puedo liberar unos \(CapacityEntry.bytes(recoverable))", systemImage: "sparkles")
+                    .font(.system(size: 11, weight: .medium)).foregroundStyle(.secondary).lineLimit(1).minimumScaleFactor(0.8)
+            }
         }
     }
 }
@@ -171,7 +189,7 @@ struct MediumView: View {
     var body: some View {
         HStack(spacing: 14) {
             WidgetRing(entry: entry, lineWidth: 12, figureSize: 24).frame(width: 112, height: 112)
-            DetailsView(entry: entry).frame(maxWidth: .infinity, alignment: .leading)
+            DetailsView(entry: entry, showSuggestion: true).frame(maxWidth: .infinity, alignment: .leading)
         }
     }
 }
@@ -205,7 +223,7 @@ struct LargeView: View {
                 DetailsView(entry: entry).frame(maxWidth: .infinity, alignment: .leading)
             }
             VStack(spacing: 8) {
-                ActionLink(symbol: "sparkles", title: "Analizar y limpiar", subtitle: "Datos que se regeneran solos", tint: .blue, destination: "scan")
+                ActionLink(symbol: "sparkles", title: "Analizar y limpiar", subtitle: entry.recoverable.map { "Puedo liberar unos \(CapacityEntry.bytes($0))" } ?? "Datos que se regeneran solos", tint: .blue, destination: "scan")
                 ActionLink(symbol: "chart.pie.fill", title: "Lo que más ocupa", subtitle: "Carpetas, apps y archivos grandes", tint: .purple, destination: "consumers")
                 ActionLink(symbol: "clock.arrow.circlepath", title: "Historial", subtitle: "Evolución del espacio libre", tint: .orange, destination: "history")
             }

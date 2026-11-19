@@ -3,7 +3,9 @@ import StorageCore
 
 struct CleaningReviewSheet: View {
     let review: CleaningReview
+    var initialSelection: Set<UUID>? = nil
     let keep: () -> Void
+    let later: (Set<UUID>) -> Void
     let approve: (Set<UUID>) -> Void
     @State private var selected: Set<UUID> = []
     private func bytes(_ value: Int64) -> String { ByteCountFormatter.string(fromByteCount: value, countStyle: .file) }
@@ -55,7 +57,7 @@ struct CleaningReviewSheet: View {
     }
     var body: some View {
         VStack(spacing: 0) {
-            SheetHeader(symbol: symbol, title: review.title, subtitle: review.explanation).padding(20)
+            SheetHeader(symbol: symbol, title: L(review.title), subtitle: L(review.explanation)).padding(20)
             if review.kind == .npmCache {
                 Form {
                     LabeledContent("\(review.candidates.count) descargas antiguas verificadas", value: bytes(review.allocatedBytes))
@@ -75,9 +77,9 @@ struct CleaningReviewSheet: View {
                         Toggle(isOn: binding(c.id)) {
                             HStack(alignment: .firstTextBaseline, spacing: 12) {
                                 VStack(alignment: .leading, spacing: 2) {
-                                    Text(review.kind == .regenerable ? (c.subcategory ?? c.name) : c.name).lineLimit(2)
+                                    Text(review.kind == .regenerable ? L(c.subcategory ?? c.name) : c.name).lineLimit(2)
                                     if review.kind == .regenerable {
-                                        Text(c.decisionReason).font(.caption)
+                                        Text(L(c.decisionReason)).font(.caption)
                                             .foregroundStyle(c.recoverability == .irreversible ? AppTheme.destructive : .secondary)
                                             .fixedSize(horizontal: false, vertical: true)
                                     }
@@ -88,6 +90,12 @@ struct CleaningReviewSheet: View {
                                 SizeText(text: bytes(c.allocatedSize ?? 0))
                             }
                         }.toggleStyle(.checkbox).padding(.vertical, 3).rowHover()
+                            .fileRow(c.url, draggable: false, keys: false)
+                            .onKeyPress(characters: ["y"], phases: .down) { press in
+                                guard press.modifiers.contains(.command) else { return .ignored }
+                                QuickLookCenter.shared.toggle(c.url); return .handled
+                            }
+                            .accessibilityLabel(Text("\(review.kind == .regenerable ? (c.subcategory ?? c.name) : c.name), \(bytes(c.allocatedSize ?? 0))"))
                     }
                 }
                 .listStyle(.inset(alternatesRowBackgrounds: true))
@@ -100,6 +108,8 @@ struct CleaningReviewSheet: View {
             Divider()
             HStack(spacing: 12) {
                 Spacer()
+                Button("Revisar más tarde") { later(selected) }.hoverLift(1.03)
+                    .help("Cierra esta hoja y guarda tu selección; podrás retomarla desde la pantalla principal")
                 Button("Conservar") { keep() }.keyboardShortcut(.cancelAction).hoverLift(1.03)
                 approvalButton
             }.padding(16)
@@ -116,6 +126,7 @@ struct CleaningReviewSheet: View {
             }
         }.frame(width: 0, height: 0))
         .onAppear {
+            if let initialSelection { selected = initialSelection; return }
             if review.kind == .npmCache { selected = Set(review.candidates.map(\.id)) }
             if review.kind == .regenerable { selected = Set(review.candidates.filter { $0.evidence.contains("PRESELECTED") }.map(\.id)) }
         }

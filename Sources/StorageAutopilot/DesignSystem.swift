@@ -54,9 +54,9 @@ struct SheetHeader: View {
                 .symbolRenderingMode(.hierarchical)
                 .frame(width: 36, height: 36).accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 3) {
-                Text(title).font(AppTheme.title)
+                Text(LocalizedStringKey(title)).font(AppTheme.title)
                 if let subtitle {
-                    Text(subtitle).font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                    Text(LocalizedStringKey(subtitle)).font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
                 }
             }
             Spacer(minLength: 0)
@@ -85,8 +85,19 @@ struct SettingsIcon: View {
 /// Widget-like surface: Liquid Glass on macOS 26+, soft fill with a hairline edge before.
 struct WidgetSurface: ViewModifier {
     var tint: Color? = nil
-    func body(content: Content) -> some View {
-        if #available(macOS 26, *) {
+    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
+    @Environment(\.colorSchemeContrast) private var contrast
+    @ViewBuilder func body(content: Content) -> some View {
+        if reduceTransparency || contrast == .increased {
+            // Reducir transparencia o Aumentar contraste: superficie opaca con borde bien visible.
+            content
+                .background {
+                    RoundedRectangle(cornerRadius: 18, style: .continuous).fill(Color(nsColor: .controlBackgroundColor))
+                    if let tint { RoundedRectangle(cornerRadius: 18, style: .continuous).fill(tint.opacity(0.12)) }
+                }
+                .overlay(RoundedRectangle(cornerRadius: 18, style: .continuous)
+                    .strokeBorder(Color.primary.opacity(contrast == .increased ? 0.65 : 0.25), lineWidth: contrast == .increased ? 1.5 : 1))
+        } else if #available(macOS 26, *) {
             content.glassEffect(.regular.tint(tint?.opacity(0.22)), in: RoundedRectangle(cornerRadius: 22, style: .continuous))
         } else {
             content
@@ -111,8 +122,16 @@ struct ColorGlass: ViewModifier {
     var radius: CGFloat = 22
     var interactive = false
     var hovering = false
-    func body(content: Content) -> some View {
-        if #available(macOS 26, *) {
+    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
+    @Environment(\.colorSchemeContrast) private var contrast
+    @ViewBuilder func body(content: Content) -> some View {
+        if reduceTransparency || contrast == .increased {
+            // Color opaco y algo más oscuro para que el texto blanco conserve el contraste.
+            content
+                .background(RoundedRectangle(cornerRadius: radius, style: .continuous).fill(color.gradient).brightness(-0.12))
+                .overlay(RoundedRectangle(cornerRadius: radius, style: .continuous)
+                    .strokeBorder(.white.opacity(contrast == .increased ? 0.9 : 0.4), lineWidth: contrast == .increased ? 1.5 : 1))
+        } else if #available(macOS 26, *) {
             content.glassEffect(interactive ? .regular.tint(color.opacity(0.85)).interactive() : .regular.tint(color.opacity(0.85)),
                                 in: RoundedRectangle(cornerRadius: radius, style: .continuous))
         } else {
@@ -127,15 +146,22 @@ struct ColorGlass: ViewModifier {
         }
     }
 }
+struct GlassCapsule: ViewModifier {
+    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
+    @Environment(\.colorSchemeContrast) private var contrast
+    @ViewBuilder func body(content: Content) -> some View {
+        if reduceTransparency || contrast == .increased {
+            content.background(Color.black.opacity(0.35), in: Capsule()).overlay(Capsule().strokeBorder(.white.opacity(0.8), lineWidth: 1))
+        } else if #available(macOS 26, *) { content.glassEffect(.regular, in: Capsule()) }
+        else { content.background(.white.opacity(0.2), in: Capsule()).overlay(Capsule().strokeBorder(.white.opacity(0.3), lineWidth: 0.5)) }
+    }
+}
 extension View {
     func colorGlass(_ color: Color, radius: CGFloat = 22, interactive: Bool = false, hovering: Bool = false) -> some View {
         modifier(ColorGlass(color: color, radius: radius, interactive: interactive, hovering: hovering))
     }
     /// Small translucent label background (capsule).
-    @ViewBuilder func glassCapsule() -> some View {
-        if #available(macOS 26, *) { self.glassEffect(.regular, in: Capsule()) }
-        else { self.background(.white.opacity(0.2), in: Capsule()).overlay(Capsule().strokeBorder(.white.opacity(0.3), lineWidth: 0.5)) }
-    }
+    func glassCapsule() -> some View { modifier(GlassCapsule()) }
     /// Prominent button: glass on macOS 26+, bordered-prominent before.
     @ViewBuilder func prominentButton() -> some View {
         if #available(macOS 26, *) { self.buttonStyle(.glassProminent) } else { self.buttonStyle(.borderedProminent) }
@@ -184,9 +210,9 @@ struct StorageMeter: View {
                    : [Color.blue, Color.indigo]
     }
     private var verdict: (text: String, symbol: String) {
-        if low { return ("Queda poco espacio", "exclamationmark.triangle.fill") }
-        if freeFraction < 0.15 { return ("Espacio justo", "gauge.with.dots.needle.33percent") }
-        return ("Espacio holgado", "checkmark.circle.fill")
+        if low { return (String(localized: "Queda poco espacio"), "exclamationmark.triangle.fill") }
+        if freeFraction < 0.15 { return (String(localized: "Espacio justo"), "gauge.with.dots.needle.33percent") }
+        return (String(localized: "Espacio holgado"), "checkmark.circle.fill")
     }
     private var volumeName: String { FileManager.default.displayName(atPath: "/") }
     private var figure: (value: String, unit: String) {
@@ -210,7 +236,15 @@ struct StorageMeter: View {
         .overlay(RoundedRectangle(cornerRadius: 26, style: .continuous)
             .fill(RadialGradient(colors: [.white.opacity(0.22), .clear], center: .topLeading, startRadius: 0, endRadius: 380)).allowsHitTesting(false))
         .animation(reduceMotion ? nil : AppTheme.transition, value: available)
-        .accessibilityElement(children: .combine)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(Text("Espacio libre en \(volumeName)"))
+        .accessibilityValue(Text(spoken))
+    }
+    /// Una sola frase para VoiceOver: el anillo y la barra son gráficos y no se leen por separado.
+    private var spoken: String {
+        guard let available, let total else { return String(localized: "Consultando el disco") }
+        let percent = freeFraction.formatted(.percent.precision(.fractionLength(0)))
+        return String(localized: "\(bytes(available)) libres de \(bytes(total)), el \(percent). \(verdict.text)")
     }
     private var ring: some View {
         ZStack {
@@ -232,12 +266,12 @@ struct StorageMeter: View {
                     .shadow(color: .black.opacity(0.25), radius: 4, y: 2).accessibilityHidden(true)
                 VStack(alignment: .leading, spacing: 1) {
                     Text(volumeName).font(.title2.weight(.semibold))
-                    Text(total.map { "Capacidad \(bytes($0))" } ?? "Consultando el disco…").font(.callout).foregroundStyle(soft)
+                    Text(total.map { String(localized: "Capacidad \(bytes($0))") } ?? String(localized: "Consultando el disco…")).font(.callout).foregroundStyle(soft)
                 }
                 Spacer(minLength: 0)
             }
             if total != nil {
-                Label(verdict.text, systemImage: verdict.symbol)
+                Label(verdict.text, systemImage: verdict.symbol)  // símbolo + texto: no depende solo del color
                     .font(.callout.weight(.semibold))
                     .padding(.horizontal, 11).padding(.vertical, 5)
                     .glassCapsule()
@@ -259,7 +293,7 @@ struct StorageMeter: View {
     private func legend(_ color: Color, _ title: String, _ value: String) -> some View {
         HStack(spacing: 6) {
             Circle().fill(color).frame(width: 8, height: 8)
-            Text(title).foregroundStyle(soft)
+            Text(LocalizedStringKey(title)).foregroundStyle(soft)
             Text(value).fontWeight(.semibold).monospacedDigit()
         }.font(.caption)
     }
@@ -284,8 +318,8 @@ struct ShortcutTile: View {
                         .offset(x: hovering ? 2 : 0, y: hovering ? -2 : 0)
                 }
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(title).font(.headline)
-                    Text(subtitle).font(.caption).foregroundStyle(.white.opacity(0.8)).lineLimit(2).multilineTextAlignment(.leading)
+                    Text(LocalizedStringKey(title)).font(.headline)
+                    Text(LocalizedStringKey(subtitle)).font(.caption).foregroundStyle(.white.opacity(0.8)).lineLimit(2).multilineTextAlignment(.leading)
                 }
             }
             .foregroundStyle(.white)
@@ -294,7 +328,7 @@ struct ShortcutTile: View {
             .contentShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
         }
         .buttonStyle(PressableStyle())
-        .accessibilityLabel(title).accessibilityHint(subtitle)
+        .accessibilityLabel(Text(LocalizedStringKey(title))).accessibilityHint(Text(LocalizedStringKey(subtitle)))
         .onHover { hovering = $0 }
         .scaleEffect(hovering ? 1.015 : 1)
         .animation(AppTheme.feedback, value: hovering)
@@ -312,11 +346,11 @@ struct StatTile: View {
         VStack(alignment: .leading, spacing: 4) {
             HStack(spacing: 6) {
                 if let symbol { Image(systemName: symbol).foregroundStyle(color).symbolRenderingMode(.hierarchical) }
-                Text(title).foregroundStyle(.secondary)
+                Text(LocalizedStringKey(title)).foregroundStyle(.secondary)
             }.font(.subheadline.weight(.semibold))
             Text(value).font(.system(size: 26, weight: .bold, design: .rounded)).monospacedDigit().foregroundStyle(color)
                 .lineLimit(1).minimumScaleFactor(0.6)
-            Text(note).font(.caption).foregroundStyle(.secondary).lineLimit(1)
+            Text(LocalizedStringKey(note)).font(.caption).foregroundStyle(.secondary).lineLimit(1)
         }
         .padding(16).frame(maxWidth: .infinity, alignment: .leading)
         .widget()
@@ -351,6 +385,8 @@ struct SidebarStorageFooter: View {
                     SettingsIcon(symbol: "internaldrive.fill", color: .gray, size: 18)
                     Text(FileManager.default.displayName(atPath: "/")).fontWeight(.semibold)
                     Spacer(minLength: 0)
+                    // Con poco espacio, un símbolo además del color naranja (Diferenciar sin color).
+                    if low { Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(.orange) }
                 }.font(.caption)
                 ProgressView(value: 1 - freeFraction).tint(tone)
                 Text("\(ByteCountFormatter.string(fromByteCount: available, countStyle: .decimal)) libres")

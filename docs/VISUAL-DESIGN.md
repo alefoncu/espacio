@@ -54,3 +54,13 @@ Un solo vocabulario en `AppTheme`: `feedback` (snappy, 0,22 s) para hover y puls
 - Fondo con un único resplandor del color de estado, sin mezclar tonos.
 
 Los widgets se adaptan a claro y oscuro: fondo `windowBackgroundColor` con un velo del color de estado, texto primario/secundario del sistema y color solo en el anillo, la barra y el veredicto. Con escritorio tintado, esos elementos se marcan `widgetAccentable` y el sistema los recolorea. Se usan los márgenes estándar de WidgetKit.
+
+## Inspiración Apple Design Awards (2024-2026)
+
+- **Ajustes (⌘,)**: inicio de sesión, umbral de aviso (5-50 GB), háptica, sonido, insignia del Dock, extra de barra de menús y ocultos. Claves en `Prefs` (`Experience.swift`).
+- **Accesibilidad**: VoiceOver con frase única en el anillo, gráfica y progreso; acciones de VoiceOver en filas; Reducir transparencia y Aumentar contraste sustituyen el cristal por superficies opacas; Diferenciar sin color añade símbolos (aviso en la barra lateral, apps/carpetas en el mapa); filas enfocables con teclado (espacio = vista previa, Intro = Finder, ⌘Y en la revisión).
+- **Interacción**: Quick Look, menú contextual (vista previa, Finder, copiar ruta, Terminal, ocultar de la lista), arrastrar al Finder, mapa de tamaños (pulsar una carpeta abre una hoja con su contenido, nivel a nivel y de solo lectura; la exploración dentro del propio mapa cerraba la app por un fallo de maquetación de AppKit y se sustituyó por la hoja), introducción de 3 pasos en el primer uso, «Revisar más tarde» con selección guardada (caduca a los 5 min) y tiempo restante estimado.
+- **Delight**: háptica y sonido «Glass» al terminar (desactivables), progreso en el icono del Dock, tono cálido en los textos.
+- **Visuales**: gráfica de tendencia con color según estado, umbral, selección con cursor y animación de dibujo; resumen «Tu mes» orientado al progreso.
+- **Localización**: `Resources/en.lproj/Localizable.strings` (español de origen). Los textos estáticos que genera `StorageCore` se traducen con `L()` (clave = texto en español); las frases con cifras siguen en español.
+- **No implementado**: App Intents/Atajos y Control Center (SwiftPM no genera los metadatos de App Intents; requiere proyecto Xcode) y sugerencia en el widget (sin App Group no comparte datos con la app). Sustitutos: menú del Dock y extra de barra de menús.

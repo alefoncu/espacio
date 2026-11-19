@@ -46,8 +46,8 @@ struct StorageAssessmentSheet: View {
                                         SizeText(text: bytes(finding.allocatedBytes))
                                     }
                                     if finding.kind == .duplicates { Text("\(finding.candidates.count) copias · ninguna eliminación automática").font(.caption).foregroundStyle(.secondary) }
-                                    Text(finding.reason).font(.callout).foregroundStyle(.secondary)
-                                    Text(finding.recommendation)
+                                    Text(L(finding.reason)).font(.callout).foregroundStyle(.secondary)
+                                    Text(L(finding.recommendation))
                                     HStack {
                                         DisclosureGroup("Ubicación\(finding.candidates.count > 1 ? "es" : "")") {
                                             ForEach(finding.candidates) { c in

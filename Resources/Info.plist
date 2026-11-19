@@ -3,6 +3,8 @@
 <plist version="1.0"><dict>
 <key>CFBundleExecutable</key><string>StorageAutopilot</string>
 <key>CFBundleIdentifier</key><string>local.storageautopilot.mac</string>
+<key>CFBundleDevelopmentRegion</key><string>es</string>
+<key>CFBundleLocalizations</key><array><string>es</string><string>en</string></array>
 <key>CFBundleName</key><string>Espacio</string>
 <key>CFBundleDisplayName</key><string>Espacio</string>
 <key>CFBundlePackageType</key><string>APPL</string>

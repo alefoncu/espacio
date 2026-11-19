@@ -106,7 +106,7 @@ enum StorageSheet: Identifiable {
             let accessWasReady = self.accessReady
             if accessWasReady && !snapshot.canStartCompleteAnalysis {
                 self.cancel(); self.report = nil; self.result = nil
-                self.reviews = []; self.currentReview = nil; self.presentedAssessment = nil; self.assessment = nil; self.assessmentPending = false
+                self.reviews = []; self.currentReview = nil; self.pendingReviews = []; self.presentedAssessment = nil; self.assessment = nil; self.assessmentPending = false
                 self.message = "El acceso ha cambiado. Necesito verificarlo de nuevo."
             }
             self.capabilities = snapshot.capabilities
@@ -114,6 +114,7 @@ enum StorageSheet: Identifiable {
             self.capacity = capacity
             self.checkingAccess = false
             WidgetCenter.shared.reloadAllTimelines()
+            WidgetSuggestion.refresh()
             if self.scanWhenReady && self.accessReady && !self.scanning { self.scanWhenReady = false; self.scan() }
             struct AccessDiagnostics: Codable, Sendable {
                 let observedAt: Date
@@ -144,7 +145,7 @@ enum StorageSheet: Identifiable {
         workspaceObservers.append(center.addObserver(forName: NSWorkspace.willSleepNotification, object: nil, queue: .main) { [weak self] _ in
             Task { @MainActor in
                 guard let self else { return }
-                self.resumeAfterWake = self.scanning && !self.executing; self.reviews = []; self.currentReview = nil; self.cancel()
+                self.resumeAfterWake = self.scanning && !self.executing; self.reviews = []; self.currentReview = nil; self.pendingReviews = []; self.cancel()
                 self.changes.invalidate(reason: "Suspensión del Mac; revalidar después de despertar.")
             }
         })
@@ -181,7 +182,7 @@ enum StorageSheet: Identifiable {
     func scan() {
         guard !scanning, accessReady else { refresh(); return }
         progress = 0; analysisPhase = .access; currentDirectory = nil; failed = false; stopped = false
-        scanning = true; assessment = nil; presentedAssessment = nil; assessmentPending = false; report = nil; result = nil; cleaningResult = nil; showCleaned = false; reviews = []; currentReview = nil; examined = 0; message = "Entendiendo tu Mac…"
+        scanning = true; assessment = nil; presentedAssessment = nil; assessmentPending = false; report = nil; result = nil; cleaningResult = nil; showCleaned = false; reviews = []; currentReview = nil; pendingReviews = []; reviewSelections = [:]; examined = 0; message = "Entendiendo tu Mac…"
         let running = Set(NSWorkspace.shared.runningApplications.compactMap(\.bundleIdentifier))
         let eventID = changes.snapshot().latestEventID
         let generation = UUID(); scanGeneration = generation
@@ -258,6 +259,26 @@ enum StorageSheet: Identifiable {
             presentNextReview()
         }
     }
+    /// Decisiones aplazadas con «Revisar más tarde», con su selección guardada.
+    var pendingReviews: [CleaningReview] = []
+    var reviewSelections: [UUID: Set<UUID>] = [:]
+    func deferCurrentReview(selection: Set<UUID>) {
+        guard let review = currentReview else { return }
+        reviewSelections[review.id] = selection
+        pendingReviews.append(review)
+        currentReview = nil
+        presentNextReview()
+    }
+    func reopenPendingReview() {
+        guard !scanning, currentReview == nil, presentedAssessment == nil, !pendingReviews.isEmpty else { return }
+        // Una revisión se valida contra el estado del disco durante 5 minutos; pasado ese tiempo hay que analizar de nuevo.
+        if Date().timeIntervalSince(pendingReviews[0].created) >= 300 {
+            pendingReviews = []; reviewSelections = [:]
+            message = String(localized: "Las decisiones aplazadas han caducado para garantizar que siguen siendo válidas. Analiza de nuevo.")
+            return
+        }
+        currentReview = pendingReviews.removeFirst()
+    }
     func presentNextReview() {
         guard !scanning, accessReady, currentReview == nil, presentedAssessment == nil else { return }
         // Cleaning comes first; the read-only assessment follows once the decisions are made.
@@ -320,6 +341,7 @@ enum StorageSheet: Identifiable {
             }
             capacity = try? await Task.detached(priority: .utility) { try StorageTopologyEngine().capacity() }.value
             WidgetCenter.shared.reloadAllTimelines()
+            WidgetSuggestion.refresh(force: true)
             scanning = false; executing = false; task = nil
             presentNextReview()
         }
@@ -373,7 +395,12 @@ extension Notification.Name { static let storageAutopilotSelectSection = Notific
 
 // Native macOS layout: source-list sidebar, grouped forms and standard controls.
 struct HomeView: View {
-    @State private var model = AppModel()
+    @State private var model: AppModel
+    init(model: AppModel) { _model = State(initialValue: model) }
+    @AppStorage(Prefs.onboardingDone) private var onboardingDone = false
+    @State private var operationStart: Date?
+    @State private var lastProgressChange = Date()
+    @State private var now = Date()
     @State private var selection: SidebarItem? = .overview
     @State private var consumersTab: ConsumersTab = .map
     @State private var windowSize = CGSize(width: 900, height: 620)
@@ -384,23 +411,45 @@ struct HomeView: View {
     private func sheetWidth(ideal: CGFloat) -> CGFloat { max(300, min(ideal, windowSize.width - 24)) }
     private var complete: Bool { model.report != nil && !model.scanning && model.currentReview == nil && model.presentedAssessment == nil }
     private var headline: String {
-        if model.scanning { return model.executing ? "Limpiando" : "Analizando tu Mac" }
-        if model.needsAccess { return "Se necesita Acceso total al disco" }
-        if model.failed { return "Proceso interrumpido" }
-        if model.stopped { return "Proceso detenido" }
+        if model.scanning { return model.executing ? String(localized: "Limpiando") : String(localized: "Analizando tu Mac") }
+        if model.needsAccess { return String(localized: "Se necesita Acceso total al disco") }
+        if model.failed { return String(localized: "Proceso interrumpido") }
+        if model.stopped { return String(localized: "Proceso detenido") }
         if complete {
-            if let cleaning = model.cleaningResult { return "\(bytes(cleaning.measurement.actualFreedBytes)) de espacio libre ganado" }
-            return "Análisis terminado"
+            if let cleaning = model.cleaningResult {
+                let freed = bytes(cleaning.measurement.actualFreedBytes)
+                return cleaning.measurement.actualFreedBytes > 0 ? String(localized: "Tu Mac respira: \(freed) de espacio libre ganado") : String(localized: "\(freed) de espacio libre ganado")
+            }
+            return String(localized: "Análisis terminado")
         }
-        return "Listo para analizar"
+        return String(localized: "Listo cuando quieras")
     }
     private var actionTitle: String {
-        if model.scanning { return "Detener" }
-        if model.needsAccess { return "Abrir Ajustes…" }
-        if model.failed { return "Reintentar" }
-        if model.stopped { return "Continuar" }
-        if complete { return model.assessment != nil ? "Ver análisis…" : "Analizar de nuevo" }
-        return "Analizar y limpiar"
+        if model.scanning { return String(localized: "Detener") }
+        if model.needsAccess { return String(localized: "Abrir Ajustes…") }
+        if model.failed { return String(localized: "Reintentar") }
+        if model.stopped { return String(localized: "Continuar") }
+        if complete { return model.assessment != nil ? String(localized: "Ver análisis…") : String(localized: "Analizar de nuevo") }
+        return String(localized: "Analizar y limpiar")
+    }
+    /// Tiempo restante estimado a partir del avance; solo cuando hay datos suficientes.
+    private var remainingText: String? {
+        guard model.scanning, let start = operationStart, model.progress > 0.08, model.progress < 0.98 else { return nil }
+        // Si el avance lleva parado más de 20 s (fases largas sin porcentaje propio), una estimación sería engañosa.
+        guard now.timeIntervalSince(lastProgressChange) < 20 else { return nil }
+        let elapsed = now.timeIntervalSince(start)
+        guard elapsed > 5 else { return nil }
+        let seconds = elapsed * (1 - model.progress) / model.progress
+        guard seconds.isFinite, seconds > 3 else { return nil }
+        let formatter = DateComponentsFormatter()
+        formatter.allowedUnits = seconds >= 90 ? [.minute] : [.second]
+        formatter.unitsStyle = .full
+        formatter.maximumUnitCount = 1
+        guard let text = formatter.string(from: seconds.rounded()) else { return nil }
+        return String(localized: "Quedan unos \(text)")
+    }
+    private func updateDock() {
+        DockStatus.update(scanning: model.scanning, progress: model.progress, available: model.capacity?.available)
     }
     private var subtitle: String {
         if model.scanning {
@@ -419,7 +468,7 @@ struct HomeView: View {
             }
             return model.report?.truncated == true ? "Análisis parcial por límites de recursos del Mac." : model.message
         }
-        return model.message.isEmpty ? "Busca datos que se regeneran solos y archivos que puedes revisar." : model.message
+        return model.message.isEmpty ? String(localized: "Busca datos que se regeneran solos y archivos que puedes revisar.") : model.message
     }
     private var progressDetail: String {
         model.executing ? "\(model.examined.formatted()) de \(model.executionTotal.formatted()) elementos" : "\(model.examined.formatted()) elementos revisados"
@@ -445,11 +494,11 @@ struct HomeView: View {
         }
     }
     private var status: String {
-        if model.scanning { return model.executing ? "Limpiando…" : "Analizando…" }
-        if model.needsAccess { return "Sin acceso" }
-        if model.failed { return "Interrumpido" }
-        if model.stopped { return "En pausa" }
-        return complete ? "Completado" : "Listo"
+        if model.scanning { return model.executing ? String(localized: "Limpiando…") : String(localized: "Analizando…") }
+        if model.needsAccess { return String(localized: "Sin acceso") }
+        if model.failed { return String(localized: "Interrumpido") }
+        if model.stopped { return String(localized: "En pausa") }
+        return complete ? String(localized: "Completado") : String(localized: "Listo")
     }
     private var cleaningCard: some View {
         VStack(alignment: .leading, spacing: 16) {
@@ -488,10 +537,13 @@ struct HomeView: View {
             }
             if model.scanning {
                 VStack(alignment: .leading, spacing: 6) {
-                    if model.progress > 0 { ProgressView(value: min(1, model.progress)).tint(symbol.color).animation(.smooth, value: model.progress) }
+                    if model.progress > 0 { ProgressView(value: min(1, model.progress)).tint(symbol.color).animation(.smooth, value: model.progress)
+                        .accessibilityLabel(Text(model.executing ? "Limpiando" : "Analizando tu Mac"))
+                        .accessibilityValue(Text(min(1, model.progress).formatted(.percent.precision(.fractionLength(0))))) }
                     else { ProgressView().progressViewStyle(.linear).tint(symbol.color) }
                     HStack {
                         Text(progressDetail)
+                        if let remainingText { Text("· " + remainingText) }
                         Spacer()
                         if model.progress > 0 { Text(min(1, model.progress).formatted(.percent.precision(.fractionLength(0)))) }
                     }.font(.caption).foregroundStyle(.secondary).monospacedDigit()
@@ -506,6 +558,10 @@ struct HomeView: View {
             VStack(alignment: .leading, spacing: 18) {
                 StorageMeter(available: model.capacity?.available, total: model.capacity?.total).appear(0)
                 cleaningCard.appear(0.08)
+                if !model.pendingReviews.isEmpty && !model.scanning {
+                    ShortcutTile(symbol: "tray.full.fill", color: .teal, title: String(localized: "Decisiones pendientes"),
+                                 subtitle: String(localized: "\(model.pendingReviews.count) por revisar; tu selección se ha guardado")) { model.reopenPendingReview() }
+                }
                 Text("Herramientas").font(.title3.weight(.semibold)).padding(.top, 8).appear(0.14)
                 LazyVGrid(columns: [GridItem(.adaptive(minimum: 200), spacing: 14)], spacing: 14) {
                     ShortcutTile(symbol: "chart.pie.fill", color: .purple, title: "Lo que más ocupa", subtitle: "Carpetas, apps y archivos grandes") { selection = .consumers }.appear(0.18)
@@ -518,7 +574,7 @@ struct HomeView: View {
                     Text("Actividad").font(.title3.weight(.semibold)).padding(.top, 6)
                     LazyVGrid(columns: [GridItem(.adaptive(minimum: 200), spacing: 14)], spacing: 14) {
                         StatTile(title: "Espacio recuperado", value: bytes(model.cleaningLog.reduce(0) { $0 + max(0, $1.measuredBytes) }),
-                                 note: "en \(model.cleaningLog.count) \(model.cleaningLog.count == 1 ? "limpieza" : "limpiezas")", color: .green, symbol: "arrow.down.circle.fill")
+                                 note: model.cleaningLog.count == 1 ? String(localized: "en 1 limpieza") : String(localized: "en \(model.cleaningLog.count) limpiezas"), color: .green, symbol: "arrow.down.circle.fill")
                         if let last = model.cleaningLog.last {
                             StatTile(title: "Última limpieza", value: "+" + bytes(last.measuredBytes),
                                      note: last.date.formatted(.relative(presentation: .named)), color: .accentColor, symbol: "clock.arrow.circlepath")
@@ -551,7 +607,7 @@ struct HomeView: View {
         let available = model.activeSheet == nil && !model.details
         let sections: [SidebarItem] = [.overview, .consumers, .history]
         var elements: [TouchBarElement] = [.segments(.init(
-            id: .navigation, labels: ["Limpieza", "Lo que más ocupa", "Historial"],
+            id: .navigation, labels: [String(localized: "Limpieza"), String(localized: "Lo que más ocupa"), String(localized: "Historial")],
             symbols: ["sparkles", "chart.pie", "clock.arrow.circlepath"],
             selected: sections.firstIndex(of: selection ?? .overview) ?? 0, enabled: available))]
         if model.scanning {
@@ -562,7 +618,7 @@ struct HomeView: View {
                               symbol: model.executing ? "sparkles" : "magnifyingglass",
                               progress: model.progress > 0 ? model.progress : -1,
                               accessibilityLabel: operation + ", " + progressDetail)),
-                .button(.init(id: .primary, title: model.stopped ? "Deteniendo…" : "Detener", symbol: "stop.fill",
+                .button(.init(id: .primary, title: model.stopped ? String(localized: "Deteniendo…") : String(localized: "Detener"), symbol: "stop.fill",
                               enabled: available && !model.stopped))
             ]
             return .init(name: "operation", elements: elements)
@@ -577,7 +633,7 @@ struct HomeView: View {
                                          symbol: model.needsAccess ? "lock.open" : "sparkle.magnifyingglass",
                                          enabled: available && !model.checkingAccess, emphasis: .primary)))
         case .consumers:
-            elements.append(.segments(.init(id: .viewMode, labels: ["Carpetas", "Apps", "Archivos"],
+            elements.append(.segments(.init(id: .viewMode, labels: [String(localized: "Carpetas"), String(localized: "Apps"), String(localized: "Archivos")],
                                             selected: ConsumersTab.allCases.firstIndex(of: consumersTab) ?? 0, enabled: available)))
             elements.append(.button(.init(id: .primary, title: model.loadingConsumers ? "Midiendo…" : "Actualizar", symbol: "arrow.clockwise",
                                           enabled: available && !model.loadingConsumers && !model.needsAccess)))
@@ -660,13 +716,33 @@ struct HomeView: View {
         .onChange(of: model.scanning) { _, busy in if !busy { model.loadLog() } }
         .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in model.refresh() }
         .onReceive(Timer.publish(every: 2, on: .main, in: .common).autoconnect()) { _ in
+            now = Date()
             if model.needsAccess && !model.scanning { model.refresh() }
         }
+        .onChange(of: model.scanning) { _, busy in
+            operationStart = busy ? Date() : nil
+            lastProgressChange = Date()
+            updateDock()
+        }
+        .onChange(of: model.progress) { _, _ in lastProgressChange = Date(); updateDock() }
+        .onChange(of: model.capacity?.available) { _, _ in updateDock() }
+        .onChange(of: model.cleaningResult?.completed) { _, completed in
+            guard completed != nil, !model.scanning else { return }
+            Feedback.play(model.failed ? .warning : .success)
+        }
+        .onChange(of: model.failed) { _, failed in if failed { Feedback.play(.warning) } }
+        .onChange(of: model.currentReview?.id) { _, id in if id != nil { Feedback.play(.tap) } }
+        .background(
+            Color.clear.sheet(isPresented: Binding(get: { !onboardingDone }, set: { if !$0 { onboardingDone = true } })) {
+                OnboardingSheet(openSettings: { model.permissions() }, finish: { onboardingDone = true })
+            }
+        )
         .onReceive(NotificationCenter.default.publisher(for: Notification.Name("StorageAutopilotUndoTrash"))) { _ in model.undoTrash() }
         .sheet(item: Binding(get: { model.activeSheet }, set: { _ in })) { sheet in
             switch sheet {
             case .cleaning(let review):
-                CleaningReviewSheet(review: review, keep: { model.keepCurrentReview() }, approve: { model.approveCurrentReview(selectedIDs: $0) })
+                CleaningReviewSheet(review: review, initialSelection: model.reviewSelections[review.id], keep: { model.keepCurrentReview() },
+                                    later: { model.deferCurrentReview(selection: $0) }, approve: { model.approveCurrentReview(selectedIDs: $0) })
                     .frame(width: sheetWidth(ideal: 600)).id(sheet.id)
             case .cleaned(let result):
                 CleanedSummarySheet(result: result, close: { model.showCleaned = false })
@@ -731,7 +807,8 @@ enum PendingActions { @MainActor static var scan = false }
 @MainActor final class LowSpaceMonitor: NSObject, UNUserNotificationCenterDelegate {
     static let shared = LowSpaceMonitor()
     private var timer: Timer?
-    static let threshold: Int64 = 10_000_000_000
+    /// Umbral de «poco espacio»; se elige en Ajustes (10 GB por defecto).
+    nonisolated static var threshold: Int64 { Prefs.thresholdBytes }
     private static let lastKey = "lowSpaceLastNotification"
     func start() {
         guard timer == nil, Bundle.main.bundleIdentifier != nil else { return }
@@ -801,6 +878,23 @@ struct LoginItemCommands: Commands {
 final class AppDelegate: NSObject, NSApplicationDelegate {
     // The window can be closed while the app keeps watching free space.
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { false }
+    /// Acciones rápidas al mantener pulsado el icono del Dock; usan el esquema storageautopilot://.
+    func applicationDockMenu(_ sender: NSApplication) -> NSMenu? {
+        let menu = NSMenu()
+        for (title, host, symbol) in [(String(localized: "Analizar y limpiar"), "scan", "sparkle.magnifyingglass"),
+                                      (String(localized: "Lo que más ocupa"), "consumers", "chart.pie"),
+                                      (String(localized: "Historial"), "history", "clock.arrow.circlepath")] {
+            let item = NSMenuItem(title: title, action: #selector(openLink(_:)), keyEquivalent: "")
+            item.target = self; item.representedObject = host
+            item.image = NSImage(systemSymbolName: symbol, accessibilityDescription: nil)
+            menu.addItem(item)
+        }
+        return menu
+    }
+    @objc private func openLink(_ sender: NSMenuItem) {
+        guard let host = sender.representedObject as? String, let url = URL(string: "storageautopilot://\(host)") else { return }
+        NSWorkspace.shared.open(url)
+    }
     func applicationDidFinishLaunching(_ notification: Notification) {
         Task { @MainActor in LowSpaceMonitor.shared.start() }
         NSApplication.shared.appearance = nil
@@ -811,8 +905,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 }
 @main struct StorageAutopilotApp: App {
     @NSApplicationDelegateAdaptor(AppDelegate.self) private var appDelegate
+    @State private var model = AppModel()
+    @AppStorage(Prefs.menuBar) private var menuBarOn = false
     var body: some Scene {
-        Window("Espacio", id: "home") { HomeView() }
+        Window("Espacio", id: "home") { HomeView(model: model) }
             .windowToolbarStyle(.unified)
             .defaultSize(width: 900, height: 620).windowResizability(.contentMinSize)
         .commands {
@@ -837,5 +933,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             }
         }
         #endif
+        MenuBarExtra(isInserted: $menuBarOn) { MenuBarContent(model: model) } label: { MenuBarLabel(model: model) }
+        Settings { SettingsView() }
     }
 }
