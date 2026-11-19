@@ -21,6 +21,11 @@ public struct DirectScanner: Sendable {
         let fm = FileManager.default
         let homeDevice = (try? FileFingerprint.read(home))?.device
         var seen = Set<String>()
+        let cloudRoots = ["Library/CloudStorage", "Library/Mobile Documents"].map { home.appendingPathComponent($0, isDirectory: true) }
+        let personalRoots = ["Documents", "Pictures", "Movies", "Music", "Desktop"].map { home.appendingPathComponent($0, isDirectory: true) }
+        let downloadsRoot = home.appendingPathComponent("Downloads", isDirectory: true)
+        let applicationsRoot = URL(fileURLWithPath: "/Applications", isDirectory: true)
+        var lastExaminedWasDirectory = false
         var processedRoots: [URL] = []
         var discoveredProjectRoots: [URL] = []
         func issue(_ url: URL, _ error: Error) {
@@ -32,9 +37,11 @@ public struct DirectScanner: Sendable {
             }
         }
         func examine(_ url: URL, root: URL) -> Bool {
+            lastExaminedWasDirectory = false
             do {
-                let cloudRoot = ["Library/CloudStorage", "Library/Mobile Documents"].contains { PathPolicy.contains(home.appendingPathComponent($0), url) }
+                let cloudRoot = cloudRoots.contains { PathPolicy.contains($0, url) }
                 var c = try reader.read(url, cloudRoot: cloudRoot)
+                lastExaminedWasDirectory = c.isDirectory
                 directoryUpdates.report(c.isDirectory && !c.isSymlink ? url : url.deletingLastPathComponent(), to: currentDirectory)
                 report.examined += 1
                 if c.isDirectory { report.directoriesExamined += 1 } else { report.filesExamined += 1 }
@@ -54,9 +61,9 @@ public struct DirectScanner: Sendable {
                     c.relatedApplicationRunning = known.bundleIDs.isEmpty || Set(owners.map(\.bundleID)).count != Set(known.bundleIDs).count ? nil : owners.contains { $0.isRunning }
                     c.evidence.append("KNOWN_LOCATION:" + database.ruleVersion)
                     if known.regenerable { c.evidence.append("REGENERABLE_KNOWLEDGE") }
-                } else if PathPolicy.contains(URL(fileURLWithPath: "/Applications"), url) || c.isApplication { c.category = .applications }
-                else if ["Documents", "Pictures", "Movies", "Music", "Desktop"].contains(where: { PathPolicy.contains(home.appendingPathComponent($0), url) }) { c.category = .personal }
-                if !c.isDirectory && ["dmg", "pkg", "xip"].contains(c.fileExtension.lowercased()) && PathPolicy.contains(home.appendingPathComponent("Downloads"), url) { c.category = .installers }
+                } else if PathPolicy.contains(applicationsRoot, url) || c.isApplication { c.category = .applications }
+                else if personalRoots.contains(where: { PathPolicy.contains($0, url) }) { c.category = .personal }
+                if !c.isDirectory && ["dmg", "pkg", "xip"].contains(c.fileExtension.lowercased()) && PathPolicy.contains(downloadsRoot, url) { c.category = .installers }
                 if c.isDirectory && !c.isCloud && !c.isSymlink && !c.isPackage {
                     // Only test metadata for project markers. Never read source contents.
                     switch ProjectBoundary().directory(url) {
@@ -139,8 +146,7 @@ public struct DirectScanner: Sendable {
                 }
                 if Task.isCancelled { report.cancelled = true; break }
                 if report.examined >= limit || !resources.checkpoint() { report.truncated = true; break }
-                if !examine(url, root: root),
-                   (try? FileFingerprint.read(url).mode).map({ $0 & UInt16(S_IFMT) == UInt16(S_IFDIR) }) == true {
+                if !examine(url, root: root), lastExaminedWasDirectory {
                     enumerator.skipDescendants()
                 }
             }

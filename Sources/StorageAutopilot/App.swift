@@ -716,7 +716,7 @@ struct HomeView: View {
         .onChange(of: model.scanning) { _, busy in if !busy { model.loadLog() } }
         .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in model.refresh() }
         .onReceive(Timer.publish(every: 2, on: .main, in: .common).autoconnect()) { _ in
-            now = Date()
+            if model.scanning { now = Date() }  // solo alimenta el tiempo restante; en reposo no se redibuja la vista
             if model.needsAccess && !model.scanning { model.refresh() }
         }
         .onChange(of: model.scanning) { _, busy in

@@ -3,16 +3,18 @@ import Darwin
 
 public struct NeverTouchEngine: Sendable {
     public init() {}
+    private static let systemRoots = ["/System", "/bin", "/sbin", "/usr", "/private", "/var", "/tmp", "/library/keychains", "/volumes"].map { $0.lowercased() }
+    private static let sensitiveRelative = ["Library/Developer/Xcode/Archives", "Library/Application Support/Bitwarden", "Library/Application Support/1Password", "Library/Application Support/MobileSync/Backup", "Library/Application Support/Steam/userdata", "Library/Application Support/Minecraft/saves", "Library/Saved Application State", "Library/Keychains", "Library/Mail", "Library/Messages", "Library/Accounts", "Library/Safari", "Library/Photos", ".ssh", ".gnupg"].map { $0.precomposedStringWithCanonicalMapping.lowercased() }
     public func reason(for url: URL, home: URL) -> String? {
-        let p = url.standardizedFileURL.path.precomposedStringWithCanonicalMapping.lowercased()
-        let h = home.standardizedFileURL.path.precomposedStringWithCanonicalMapping.lowercased()
-        for root in ["/System", "/bin", "/sbin", "/usr", "/private", "/var", "/tmp", "/library/keychains", "/volumes"].map({ $0.lowercased() }) {
+        let p = PathPolicy.standardizedPath(url).precomposedStringWithCanonicalMapping.lowercased()
+        let h = PathPolicy.standardizedPath(home).precomposedStringWithCanonicalMapping.lowercased()
+        for root in Self.systemRoots {
             if p == root || p.hasPrefix(root + "/") { return "Ubicación del sistema o volumen excluido" }
         }
         if p.hasPrefix("/users/") && p != h && !p.hasPrefix(h + "/") { return "Datos de otro usuario" }
-        let sensitive = ["Library/Developer/Xcode/Archives", "Library/Application Support/Bitwarden", "Library/Application Support/1Password", "Library/Application Support/MobileSync/Backup", "Library/Application Support/Steam/userdata", "Library/Application Support/Minecraft/saves", "Library/Saved Application State", "Library/Keychains", "Library/Mail", "Library/Messages", "Library/Accounts", "Library/Safari", "Library/Photos", ".ssh", ".gnupg"]
-        for relative in sensitive {
-            let root = home.appendingPathComponent(relative).path.precomposedStringWithCanonicalMapping.lowercased()
+        let rawHome = home.path.precomposedStringWithCanonicalMapping.lowercased()
+        for relative in Self.sensitiveRelative {
+            let root = rawHome + "/" + relative
             if p == root || p.hasPrefix(root + "/") { return "Datos sensibles administrados por el usuario o macOS" }
         }
         let protectedExtensions: Set<String> = ["photoslibrary", "photolibrary", "fcpbundle", "logicx", "pvm", "vmwarevm", "qcow2", "vmdk", "sparsebundle", "wallet", "kdbx", "sqlite", "sqlite3", "db", "mdb", "vdi", "vhd", "vhdx", "utm", "sparseimage", "backupbundle", "pages", "key", "numbers", "keychain-db", "git", "xcodeproj", "xcworkspace"]
@@ -95,7 +97,7 @@ public struct ProjectBoundary: Sendable {
     private static let markers = [".git", ".hg", ".svn", "Package.swift", "package.json", "pyproject.toml", "Cargo.toml"]
     public func directory(_ url: URL) -> ProjectBoundaryState {
         for marker in Self.markers {
-            do { _ = try FileFingerprint.read(url.appendingPathComponent(marker)); return .project(url) }
+            do { _ = try FileFingerprint.read(url.appendingPathComponent(marker, isDirectory: false)); return .project(url) }
             catch {
                 let error = error as NSError
                 guard error.domain == NSPOSIXErrorDomain && [Int(ENOENT), Int(ENOTDIR)].contains(error.code) else { return .unknown }

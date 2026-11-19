@@ -39,9 +39,13 @@ public struct BoundedHasher: Sendable {
                 guard resources.checkpoint() else { throw HashError.resourcePressure }
                 nextResourceCheck = consumed + 1_048_576
             }
-            let result = buffer.withUnsafeMutableBytes { Darwin.read(fd, $0.baseAddress, count) }
+            let result = buffer.withUnsafeMutableBytes { raw -> Int in
+                let n = Darwin.read(fd, raw.baseAddress, count)
+                if n > 0 { hasher.update(bufferPointer: UnsafeRawBufferPointer(rebasing: raw[..<n])) }
+                return n
+            }
             guard result >= 0 else { throw HashError.ioFailure }
-            if result > 0 { hasher.update(data: Data(buffer.prefix(result))); consumed += Int64(result) }
+            if result > 0 { consumed += Int64(result) }
             return result
         }
         if quick {

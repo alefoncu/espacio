@@ -5,8 +5,10 @@ public struct XcodeStorageAnalyzer: Sendable {
     public init() {}
     public func analyze(_ input: StorageCandidate, home: URL) -> StorageCandidate {
         var c = input
-        let xcode = home.appendingPathComponent("Library/Developer/Xcode")
-        let simulator = home.appendingPathComponent("Library/Developer/CoreSimulator")
+        // Cheap rejection: Xcode and CoreSimulator both live under ~/Library/Developer.
+        guard PathPolicy.standardizedPath(c.url).hasPrefix(PathPolicy.standardizedPath(home) + "/Library/Developer/") else { return c }
+        let xcode = home.appendingPathComponent("Library/Developer/Xcode", isDirectory: true)
+        let simulator = home.appendingPathComponent("Library/Developer/CoreSimulator", isDirectory: true)
         guard PathPolicy.contains(xcode, c.url) || PathPolicy.contains(simulator, c.url) else { return c }
         c.category = .developer
         let relative = c.url.pathComponents.dropFirst(xcode.pathComponents.count)

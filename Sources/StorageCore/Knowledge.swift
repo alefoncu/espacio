@@ -28,13 +28,13 @@ public struct KnowledgeMatcher: Sendable {
     public init(database: RuleDatabase, home: URL) {
         var paths: [String: KnowledgeLocation] = [:]
         for location in database.locations {
-            let path = home.appendingPathComponent(location.path).standardizedFileURL.path
+            let path = PathPolicy.standardizedPath(home.appendingPathComponent(location.path, isDirectory: true))
             if paths[path] == nil { paths[path] = location }
         }
         locationsByPath = paths
     }
     public func location(for url: URL) -> KnowledgeLocation? {
-        var path = url.standardizedFileURL.path
+        var path = PathPolicy.standardizedPath(url)
         while true {
             if let location = locationsByPath[path] { return location }
             if path == "/" { return nil }
