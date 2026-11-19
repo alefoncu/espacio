@@ -21,48 +21,55 @@ body { font-family:"Helvetica Neue", Arial, sans-serif; color:var(--ink); -webki
 .dark .tag { color:var(--mint); }
 .ftr { position:absolute; left:13mm; right:13mm; bottom:8mm; display:flex; justify-content:space-between; font:2.3mm Arial; letter-spacing:.04em; color:#8A92A6; text-transform:uppercase; }
 .dark .ftr { color:#8E9BC7; }
-h1 { font:900 12.6mm/1.07 "Arial Black", Arial, sans-serif; letter-spacing:-.005em; margin-top:14mm; }
-.lead { font:4.3mm/1.45 Arial; color:var(--mute); margin-top:7mm; }
+h1 { font:900 12.6mm/1.07 "Arial Black", Arial, sans-serif; letter-spacing:-.005em; margin-top:12mm; }
+.lead { font:4.2mm/1.45 Arial; color:var(--mute); margin-top:6mm; }
 .dark .lead { color:#C5CFEF; }
 .num { font:700 8mm Arial; color:var(--blue); width:22mm; flex:none; }
-.row { display:flex; margin-top:10mm; }
-.row h3 { font:700 5.6mm Arial; }
-.row p { font:3.6mm/1.55 Arial; color:var(--mute); margin-top:3.2mm; max-width:140mm; }
-.callout { background:var(--ice); border-radius:6mm; padding:6mm 7mm; margin-top:12mm; }
-.callout h4 { font:700 5.2mm Arial; color:var(--blue); }
-.callout p { font:3.5mm/1.5 Arial; color:var(--mute); margin-top:2.5mm; }
+.row { display:flex; margin-top:9mm; }
+.row h3 { font:700 5.4mm Arial; }
+.row p { font:3.5mm/1.55 Arial; color:var(--mute); margin-top:2.6mm; max-width:145mm; }
+.callout { background:var(--ice); border-radius:6mm; padding:5.5mm 7mm; margin-top:10mm; }
+.callout h4 { font:700 5mm Arial; color:var(--blue); }
+.callout p { font:3.4mm/1.5 Arial; color:var(--mute); margin-top:2.2mm; }
 .callout.navy { background:var(--ink2); }
 .callout.navy h4 { color:#fff; } .callout.navy p { color:#C5CFEF; }
-.pill { display:inline-block; background:var(--ice); color:var(--blue); font:700 2.5mm Arial; letter-spacing:.05em; text-transform:uppercase; padding:2.6mm 4mm; border-radius:6mm; margin-top:9mm; }
+.pill { display:inline-block; background:var(--ice); color:var(--blue); font:700 2.5mm Arial; letter-spacing:.05em; text-transform:uppercase; padding:2.4mm 4mm; border-radius:6mm; margin-top:8mm; }
+.dark .pill { background:rgba(169,192,255,.16); color:var(--mint); }
 .note { position:absolute; left:13mm; right:13mm; bottom:17mm; font:2.5mm/1.45 Arial; color:var(--mute); }
 .dark .note { color:#9FAAD0; }
-.cols { display:flex; gap:9mm; }
+.cols { display:flex; gap:8mm; }
 .cols > div { flex:1; }
-h2 { font:700 5.6mm Arial; color:var(--blue); }
-.small { font:3.6mm/1.55 Arial; color:var(--mute); margin-top:3mm; }
-.card { background:var(--ice2); border-radius:6mm; padding:6mm; }
-.kpi { font:900 11mm "Arial Black"; color:var(--ink); }
+h2 { font:700 5.4mm Arial; color:var(--blue); }
+.small { font:3.45mm/1.55 Arial; color:var(--mute); margin-top:2.6mm; }
+.dark .small { color:#C5CFEF; }
+.card { background:var(--ice2); border-radius:6mm; padding:5.5mm; }
+.kpi { font:900 10.5mm "Arial Black"; color:var(--ink); margin-top:1.5mm; }
 .kpil { font:700 2.4mm Arial; letter-spacing:.06em; text-transform:uppercase; color:var(--blue); }
-.kpis { display:flex; gap:5mm; margin-top:9mm; }
+.kpis { display:flex; gap:5mm; margin-top:8mm; }
 .kpis .card { flex:1; }
 .kpis p { font:3.1mm/1.4 Arial; color:var(--mute); margin-top:2mm; }
-table { width:100%; border-collapse:collapse; margin-top:8mm; }
-td,th { text-align:left; padding:3.2mm 0; border-bottom:.3mm solid var(--line); font:3.3mm/1.4 Arial; vertical-align:top; }
+.card h3 { font:700 4.8mm Arial; margin-top:2mm; }
+table { width:100%; border-collapse:collapse; margin-top:7mm; }
+td,th { text-align:left; padding:3mm 0; border-bottom:.3mm solid var(--line); font:3.25mm/1.4 Arial; vertical-align:top; }
 th { font:700 2.4mm Arial; letter-spacing:.06em; text-transform:uppercase; color:var(--blue); }
-td:first-child { font-weight:700; width:48mm; padding-right:4mm; }
+td:first-child { font-weight:700; width:44mm; padding-right:4mm; }
 td { color:var(--mute); }
-.state { display:flex; border-top:.3mm solid var(--line); padding:7mm 0; }
+.state { display:flex; border-top:.3mm solid var(--line); padding:6mm 0; }
 .state .k { width:60mm; flex:none; }
-.state .k small { display:block; font:700 2.4mm Arial; letter-spacing:.06em; text-transform:uppercase; color:var(--blue); margin-bottom:3mm; }
-.state .k b { font:700 5.6mm/1.2 Arial; }
-.state p { font:3.6mm/1.55 Arial; color:var(--mute); }
-.steps { display:flex; align-items:flex-start; gap:0; margin-top:12mm; }
+.state .k small { display:block; font:700 2.4mm Arial; letter-spacing:.06em; text-transform:uppercase; color:var(--blue); margin-bottom:2.5mm; }
+.state .k b { font:700 5.2mm/1.2 Arial; }
+.state p { font:3.5mm/1.55 Arial; color:var(--mute); }
+.steps { display:flex; align-items:flex-start; gap:0; margin-top:11mm; }
 .step { text-align:center; width:30mm; }
 .step i { display:flex; width:15mm; height:15mm; margin:0 auto; border-radius:50%; background:var(--blue); color:#fff; font:700 5mm Arial; align-items:center; justify-content:center; font-style:normal; }
 .step b { display:block; margin-top:3mm; font:700 3.5mm Arial; }
 .step span { display:block; font:2.7mm/1.35 Arial; color:var(--mute); margin-top:1mm; }
 .dark .step span { color:#C5CFEF; }
 .arrow { flex:1; height:.3mm; background:var(--mint); margin-top:7.4mm; }
+.shot { display:block; border-radius:3.2mm; box-shadow:0 1.2mm 4mm rgba(14,27,61,.28); border:.2mm solid rgba(14,27,61,.25); }
+.cap { font:2.5mm/1.4 Arial; color:var(--mute); margin-top:2.2mm; }
+.dark .cap { color:#9FAAD0; }
+.chip { display:inline-block; font:700 2.3mm Arial; letter-spacing:.05em; text-transform:uppercase; background:var(--blue); color:#fff; padding:1.4mm 2.6mm; border-radius:3mm; }
 </style>
 </head>
 <body>
@@ -78,10 +85,10 @@ td { color:var(--mute); }
     <div style="font:5mm/1.4 Arial">La app para Mac que analiza el almacenamiento<br>y libera espacio con el mínimo riesgo.</div>
     <div style="font:3.3mm Arial;color:#9FAAD0;margin-top:4mm">19.11.2026</div>
   </div>
-  <div class="ftr"><span>Briefing de producto / Nov 2026</span><span>01 / 12</span></div>
+  <div class="ftr"><span>Briefing de producto / Nov 2026</span><span>01 / 17</span></div>
 </section>
 
-<!-- 02 EL PROBLEMA -->
+<!-- 02 PROBLEMA -->
 <section class="page">
   <div class="hdr"><div class="brand">Espacio</div><div class="tag">01 / Un disco lleno. Pocas respuestas.</div></div>
   <h1>El disco se llena.<br>El miedo a borrar, también.</h1>
@@ -89,56 +96,60 @@ td { color:var(--mute); }
   <div class="row"><div class="num">01</div><div><h3>Entender qué ocupa</h3><p>Para quien ve «Datos del sistema» enorme y no sabe qué lo causa: cachés, herramientas de desarrollo, simuladores, Docker, descargas olvidadas.</p></div></div>
   <div class="row"><div class="num">02</div><div><h3>Decidir con seguridad</h3><p>Para quien no quiere interpretar miles de nombres técnicos. La app descarta lo que no entiende y agrupa en pocas decisiones lo que sí.</p></div></div>
   <div class="row"><div class="num">03</div><div><h3>Recuperar espacio de verdad</h3><p>Para quien quiere ver el resultado medido, no una cifra prometida. La app vuelve a medir el disco tras cada operación y se detiene al llegar al objetivo.</p></div></div>
-  <div class="callout" style="margin-top:14mm"><h4>Un botón por fuera. Un sistema completo por dentro.</h4><p>La prioridad es siempre la misma: seguridad de los datos, corrección, reversibilidad, espacio recuperado, rendimiento y, por último, apariencia.</p></div>
-  <div class="ftr"><span>Briefing de producto / Nov 2026</span><span>02 / 12</span></div>
+  <div class="callout" style="margin-top:12mm"><h4>Un botón por fuera. Un sistema completo por dentro.</h4><p>La prioridad es siempre la misma: seguridad de los datos, corrección, reversibilidad, espacio recuperado, rendimiento y, por último, apariencia.</p></div>
+  <div class="kpis" style="margin-top:9mm">
+    <div class="card"><div class="kpil">Este Mac · 19 nov 2026</div><div class="kpi">48,62 GB</div><p>recuperados en 15 limpiezas desde que se registra el historial.</p></div>
+    <div class="card"><div class="kpil">Disco analizado</div><div class="kpi">14,75 GB</div><p>libres de 245,08 GB. Para esta app, «espacio justo».</p></div>
+  </div>
+  <div class="ftr"><span>Briefing de producto / Nov 2026</span><span>02 / 17</span></div>
 </section>
 
-<!-- 03 UN BOTON -->
+<!-- 03 UN BOTON (captura real) -->
 <section class="page">
   <div class="hdr"><div class="brand">Espacio</div><div class="tag">02 / Una acción</div></div>
   <h1>Un botón.<br>Siete pasos por detrás.</h1>
-  <p class="lead">LIMPIAR cambia a DETENER durante el análisis y a LISTO al terminar. No hay pestañas de herramientas que configurar para empezar.</p>
-  <div class="pill">Esquema de producto · Cifras ficticias</div>
-  <div class="cols" style="margin-top:7mm;align-items:stretch">
-    <div class="card" style="flex:none;width:78mm;height:98mm;display:flex;flex-direction:column;align-items:center;justify-content:center;background:linear-gradient(160deg,#2F5BEA,#4B3FD6);color:#fff">
-      <svg width="46mm" height="46mm" viewBox="0 0 100 100"><circle cx="50" cy="50" r="40" fill="none" stroke="rgba(255,255,255,.25)" stroke-width="9"/><circle cx="50" cy="50" r="40" fill="none" stroke="#fff" stroke-width="9" stroke-linecap="round" stroke-dasharray="180 251" transform="rotate(-90 50 50)"/><text x="50" y="49" text-anchor="middle" font-family="Arial Black" font-size="15" fill="#fff">184 GB</text><text x="50" y="62" text-anchor="middle" font-family="Arial" font-size="6.5" fill="#D4DDFF">libres de 494 GB</text></svg>
-      <div style="font:700 3.3mm Arial;margin-top:4mm;background:rgba(255,255,255,.22);padding:2mm 4mm;border-radius:5mm">Espacio holgado</div>
-      <div style="font:700 4.6mm Arial;margin-top:8mm;background:#fff;color:#2F5BEA;padding:3.4mm 14mm;border-radius:8mm">LIMPIAR</div>
+  <p class="lead">Home muestra el espacio libre y una sola acción: LIMPIAR, que pasa a DETENER durante el análisis y a LISTO al terminar.</p>
+  <div class="cols" style="margin-top:9mm;align-items:flex-start;gap:8mm">
+    <div style="flex:none;width:96mm">
+      <img class="shot" src="img/home.jpg" style="width:96mm">
+      <div class="cap">Captura real de la app instalada, 19 de noviembre de 2026.</div>
     </div>
-    <div style="flex:1">
-      <div style="font:3.4mm/1.5 Arial;color:var(--mute)">
-        <p style="margin-bottom:3.2mm"><b style="color:var(--blue)">1</b>&nbsp; Comprueba el acceso real y el estado del disco.</p>
-        <p style="margin-bottom:3.2mm"><b style="color:var(--blue)">2</b>&nbsp; Analiza el almacenamiento accesible y su contexto.</p>
-        <p style="margin-bottom:3.2mm"><b style="color:var(--blue)">3</b>&nbsp; Identifica oportunidades y descarta las que no entiende.</p>
-        <p style="margin-bottom:3.2mm"><b style="color:var(--blue)">4</b>&nbsp; Calcula cuánto conviene recuperar según capacidad, memoria y crecimiento.</p>
-        <p style="margin-bottom:3.2mm"><b style="color:var(--blue)">5</b>&nbsp; Propone las acciones de menor riesgo.</p>
-        <p style="margin-bottom:3.2mm"><b style="color:var(--blue)">6</b>&nbsp; Agrupa las decisiones ambiguas en una sola revisión.</p>
-        <p><b style="color:var(--blue)">7</b>&nbsp; Mide el cambio real y se detiene al llegar al objetivo.</p>
-      </div>
+    <div style="flex:1;font:3.4mm/1.5 Arial;color:var(--mute)">
+      <h2 style="font-size:4.6mm;margin-bottom:4mm">Lo que ocurre al pulsar</h2>
+      <p style="margin-bottom:3.4mm"><b style="color:var(--blue)">1</b>&nbsp; Comprueba el acceso real y el estado del disco.</p>
+      <p style="margin-bottom:3.4mm"><b style="color:var(--blue)">2</b>&nbsp; Analiza el almacenamiento accesible y su contexto.</p>
+      <p style="margin-bottom:3.4mm"><b style="color:var(--blue)">3</b>&nbsp; Identifica oportunidades y descarta las que no entiende.</p>
+      <p style="margin-bottom:3.4mm"><b style="color:var(--blue)">4</b>&nbsp; Calcula cuánto conviene recuperar según capacidad, memoria y crecimiento.</p>
+      <p style="margin-bottom:3.4mm"><b style="color:var(--blue)">5</b>&nbsp; Propone las acciones de menor riesgo.</p>
+      <p style="margin-bottom:3.4mm"><b style="color:var(--blue)">6</b>&nbsp; Agrupa las decisiones ambiguas en una sola revisión.</p>
+      <p><b style="color:var(--blue)">7</b>&nbsp; Mide el cambio real y se detiene al llegar al objetivo.</p>
     </div>
   </div>
-  <div class="callout" style="margin-top:9mm"><h4>Análisis, Papelera y espacio liberado no son lo mismo.</h4><p>El resultado distingue lo examinado, lo movido a la Papelera y el cambio neto medido de espacio libre. Nunca anuncia una limpieza que solo ha sido un análisis.</p></div>
-  <div class="note">Esquema editorial; no es una captura de la app. Veredicto: holgado, justo (&lt; 15 %) o poco (&lt; 10 GB).</div>
-  <div class="ftr"><span>Briefing de producto / Nov 2026</span><span>03 / 12</span></div>
+  <div class="callout" style="margin-top:9mm"><h4>Análisis, Papelera y espacio liberado no son lo mismo.</h4><p>El resultado distingue lo examinado, lo movido a la Papelera y el cambio neto medido. En la captura: «327,4 MB de espacio libre ganado», con la advertencia «análisis parcial por límites de recursos».</p></div>
+  <div class="note">El veredicto del anillo es holgado, justo (&lt; 15 %) o poco (&lt; 10 GB). La tarjeta «Actividad» acumula el espacio recuperado y la última limpieza.</div>
+  <div class="ftr"><span>Briefing de producto / Nov 2026</span><span>03 / 17</span></div>
 </section>
 
-<!-- 04 ANALIZAR -->
+<!-- 04 ANALIZAR (captura real) -->
 <section class="page">
   <div class="hdr"><div class="brand">Espacio</div><div class="tag">03 / Analizar</div></div>
   <h1>Revisar todo lo posible.<br>Decir lo que no.</h1>
   <p class="lead">Cobertura amplia del volumen Data, con límites de recursos explícitos y un informe honesto de lo omitido.</p>
-  <div class="kpis">
+  <div class="kpis" style="margin-top:7mm">
     <div class="card"><div class="kpil">Límite de recorrido</div><div class="kpi">2 M</div><p>elementos por análisis; 100.000 en modo emergencia.</p></div>
     <div class="card"><div class="kpil">Hash de duplicados</div><div class="kpi">512 MB</div><p>de lectura máxima, solo sobre candidatos acotados.</p></div>
-    <div class="card"><div class="kpil">Pasada real 0.7.0</div><div class="kpi">163.211</div><p>elementos examinados; informe marcado como parcial.</p></div>
+    <div class="card"><div class="kpil">Último análisis real</div><div class="kpi">138.927</div><p>elementos examinados; 107 unidades protegidas o excluidas.</p></div>
   </div>
-  <div class="cols" style="margin-top:12mm">
-    <div><h2>Qué mira</h2><p class="small">Descargas, Escritorio, Documentos, Library, Application Support, cachés, temporales, registros, DerivedData de Xcode, gestores de paquetes, Docker, máquinas virtuales, modelos de IA, software creativo, copias de dispositivos, Papelera y contenido local de la nube.</p></div>
-    <div><h2>Qué cuenta aparte</h2><p class="small">Lo analizado, lo omitido por seguridad, lo inaccesible, lo desconocido y los límites alcanzados. Si el análisis queda limitado, lo dice y permite continuar.</p></div>
+  <div style="margin-top:8mm">
+    <img class="shot" src="img/analysis-crop.jpg" style="width:150mm;margin:0 auto">
+    <div class="cap" style="text-align:center">Captura real del informe «Entendiendo tu almacenamiento»: dice que el recorrido quedó limitado y que no acredita ausencia de otras copias.</div>
   </div>
-  <div class="callout"><h4>Una denegación de acceso nunca es «cero bytes».</h4><p>Acceso denegado y ausente son estados distintos. El permiso de Acceso total al disco lo concede el usuario a mano y se verifica con lecturas reales en cada sesión.</p></div>
-  <div class="note">La cobertura es parcial por diseño: zonas sensibles, paquetes con límite y permisos desconocidos. El tamaño asignado no equivale a bloques físicos exclusivos de APFS, y no se afirma equivalencia con «Datos del sistema» de Apple.</div>
-  <div class="ftr"><span>Briefing de producto / Nov 2026</span><span>04 / 12</span></div>
+  <div class="cols" style="margin-top:8mm">
+    <div><h2>Qué mira</h2><p class="small">Descargas, Escritorio, Documentos, Library, cachés, temporales, registros, DerivedData, gestores de paquetes, Docker, máquinas virtuales, modelos de IA, software creativo, Papelera y nube local.</p></div>
+    <div><h2>Qué cuenta aparte</h2><p class="small">Lo analizado, lo omitido por seguridad, lo inaccesible, lo desconocido y los límites alcanzados. Una denegación de acceso nunca es «cero bytes».</p></div>
+  </div>
+  <div class="note">La cobertura es parcial por diseño: zonas sensibles, paquetes con límite y permisos desconocidos. El tamaño asignado no equivale a bloques físicos exclusivos de APFS, y no se afirma equivalencia con «Datos del sistema» de Apple. El permiso de Acceso total al disco lo concede el usuario a mano.</div>
+  <div class="ftr"><span>Briefing de producto / Nov 2026</span><span>04 / 17</span></div>
 </section>
 
 <!-- 05 DECIDIR -->
@@ -146,26 +157,52 @@ td { color:var(--mute); }
   <div class="hdr"><div class="brand">Espacio</div><div class="tag">04 / Decidir</div></div>
   <h1>Conocer un archivo<br>no autoriza borrarlo.</h1>
   <p class="lead">Cada candidato se evalúa con cuatro señales independientes y pasa por una lista de protección que prevalece sobre todo lo demás.</p>
-  <div class="kpis" style="flex-wrap:wrap">
-    <div class="card" style="flex:1 1 40%"><div class="kpil">01</div><h3 style="font:700 5mm Arial;margin-top:2mm">Confianza</h3><p>¿Está acreditado qué es y de quién?</p></div>
-    <div class="card" style="flex:1 1 40%"><div class="kpil">02</div><h3 style="font:700 5mm Arial;margin-top:2mm">Riesgo</h3><p>¿Qué se pierde si me equivoco?</p></div>
+  <div class="kpis">
+    <div class="card"><div class="kpil">01</div><h3>Confianza</h3><p>¿Está acreditado qué es y de quién?</p></div>
+    <div class="card"><div class="kpil">02</div><h3>Riesgo</h3><p>¿Qué se pierde si me equivoco?</p></div>
   </div>
   <div class="kpis" style="margin-top:5mm">
-    <div class="card"><div class="kpil">03</div><h3 style="font:700 5mm Arial;margin-top:2mm">Recuperabilidad</h3><p>¿Se puede volver atrás? ¿Cuánto cuesta reconstruirlo?</p></div>
-    <div class="card"><div class="kpil">04</div><h3 style="font:700 5mm Arial;margin-top:2mm">Importancia</h3><p>¿Qué valor tiene para el usuario?</p></div>
+    <div class="card"><div class="kpil">03</div><h3>Recuperabilidad</h3><p>¿Se puede volver atrás? ¿Cuánto cuesta reconstruirlo?</p></div>
+    <div class="card"><div class="kpil">04</div><h3>Importancia</h3><p>¿Qué valor tiene para el usuario?</p></div>
   </div>
   <div class="callout navy" style="margin-top:12mm"><h4>NeverTouch prevalece sobre reglas, preferencias y planner.</h4><p>Protege sistema, credenciales, bases de datos, proyectos y dependencias, copias de seguridad, máquinas virtuales, bibliotecas y originales creativos. Los paquetes se miden como unidades; nunca se proponen sus archivos internos.</p></div>
   <div class="cols" style="margin-top:10mm">
     <div><h2>Lo desconocido se conserva</h2><p class="small">Ante la incertidumbre se acepta dejar una oportunidad sin ejecutar. El objetivo es cero falsos positivos destructivos.</p></div>
     <div><h2>La edad no basta</h2><p class="small">La app habla de «actividad reciente observada». No afirma conocer la última apertura humana de un archivo.</p></div>
   </div>
-  <div class="note">Los duplicados exigen SHA-256 completo y contexto; los mismos bytes no demuestran que una copia sobre. Ubicación, extensión o tamaño por sí solos nunca autorizan una mutación.</div>
-  <div class="ftr"><span>Briefing de producto / Nov 2026</span><span>05 / 12</span></div>
+  <div class="note">Ubicación, extensión o tamaño por sí solos nunca autorizan una mutación. Las reglas son locales, versionadas y verificables; no se descarga código ni se usa aprendizaje automático.</div>
+  <div class="ftr"><span>Briefing de producto / Nov 2026</span><span>05 / 17</span></div>
 </section>
 
-<!-- 06 LIMPIAR -->
+<!-- 06 DUPLICADOS Y NUBE -->
 <section class="page">
-  <div class="hdr"><div class="brand">Espacio</div><div class="tag">05 / Limpiar con revisión</div></div>
+  <div class="hdr"><div class="brand">Espacio</div><div class="tag">05 / Duplicados y nube</div></div>
+  <h1>Mismos bytes.<br>No siempre sobra uno.</h1>
+  <p class="lead">Un duplicado exacto es una pista, no una orden. La nube añade un riesgo propio: borrar y quitar la copia local no son lo mismo.</p>
+  <div class="pill">Esquema de producto · Cómo se decide</div>
+  <div class="steps" style="margin-top:6mm">
+    <div class="step" style="width:32mm"><i>1</i><b>Tamaño</b><span>mismo tamaño</span></div><div class="arrow"></div>
+    <div class="step" style="width:32mm"><i>2</i><b>Identidad</b><span>identidad del recurso</span></div><div class="arrow"></div>
+    <div class="step" style="width:32mm"><i>3</i><b>Huella parcial</b><span>inicio y final del archivo</span></div><div class="arrow"></div>
+    <div class="step" style="width:32mm"><i>4</i><b>SHA-256</b><span>completo y acotado</span></div>
+  </div>
+  <div class="cols" style="margin-top:12mm">
+    <div><h2>Duplicados</h2><p class="small">Se conserva una copia canónica y las demás se presentan como sugerencia. Quedan fuera proyectos, credenciales, paquetes, nube, enlaces y originales protegidos. Dos proyectos pueden necesitar el mismo recurso: los mismos bytes no demuestran redundancia.</p></div>
+    <div><h2>Nube</h2><p class="small">Antes de ofrecer retirar una copia local se comprueba que esté subida y sincronizada, sin conflictos, cambios pendientes ni fijación. Red costosa, cuota desconocida o estado incierto bloquean la operación.</p></div>
+  </div>
+  <div class="callout navy" style="margin-top:11mm"><h4>Nunca hay «retirar copia local» que acabe en borrado.</h4><p>Si la evicción falla, el archivo se aplaza; no existe respaldo que lo elimine. Borrar un archivo dentro de una carpeta sincronizada puede borrarlo también en la nube, y por eso no sustituye a retirar su copia local.</p></div>
+  <table>
+    <tr><th>Situación</th><th>Qué hace Espacio</th></tr>
+    <tr><td>Mismos bytes, distinta carpeta</td><td>Sugiere revisar; conserva la copia canónica y no promete GB recuperados.</td></tr>
+    <tr><td>Hard link o clon APFS</td><td>No lo cuenta como copia física independiente sin evidencia.</td></tr>
+  </table>
+  <div class="note">Un archivo que solo existe en la nube no se descarga ni se hashea. Hoy la evicción real y el archivado transaccional están bloqueados por código. El hash completo tiene un presupuesto de 512 MB y se informa cuando queda incompleto.</div>
+  <div class="ftr"><span>Briefing de producto / Nov 2026</span><span>06 / 17</span></div>
+</section>
+
+<!-- 07 LIMPIAR -->
+<section class="page">
+  <div class="hdr"><div class="brand">Espacio</div><div class="tag">06 / Limpiar con revisión</div></div>
   <h1>Nada se borra<br>sin tu aprobación.</h1>
   <p class="lead">Lotes estrechos, agrupados y sin selección inicial. Cada uno revalida el recurso justo antes de actuar.</p>
   <table>
@@ -176,7 +213,7 @@ td { color:var(--mute); }
     <tr><td>Docker (Colima)</td><td>Imágenes sin usar; contenedores y volúmenes intactos.</td></tr>
     <tr><td>Cachés de desarrollo</td><td>pub, Expo, Android, CocoaPods, Bun, Yarn, Cargo, rustup, Unity, Adobe y otras; las escritas hace poco se señalan.</td></tr>
   </table>
-  <div class="steps" style="margin-top:11mm">
+  <div class="steps" style="margin-top:10mm">
     <div class="step"><i>1</i><b>Diario</b><span>se registra antes de mutar</span></div><div class="arrow"></div>
     <div class="step"><i>2</i><b>Revalidar</b><span>identidad, volumen, flags</span></div><div class="arrow"></div>
     <div class="step"><i>3</i><b>Cuarentena</b><span>traslado atómico privado</span></div><div class="arrow"></div>
@@ -185,47 +222,75 @@ td { color:var(--mute); }
   </div>
   <div class="callout" style="margin-top:9mm"><h4>Deshacer con ⌘Z.</h4><p>Edición → Deshacer movimiento a la Papelera restaura el último lote registrado sin sobrescribir nada. Una interrupción se recupera sin repetir la limpieza.</p></div>
   <div class="note">Bloqueado por código, no solo por interfaz: automatización general, vaciado de la Papelera, archivado real y evicción de nube. No se ha ejecutado ningún borrado de prueba sobre datos reales; los tests destructivos usan fixtures sintéticos.</div>
-  <div class="ftr"><span>Briefing de producto / Nov 2026</span><span>06 / 12</span></div>
+  <div class="ftr"><span>Briefing de producto / Nov 2026</span><span>07 / 17</span></div>
 </section>
 
-<!-- 07 LO QUE MAS OCUPA -->
+<!-- 08 RESPETO: PAPELERA, TIME MACHINE, SNAPSHOTS -->
 <section class="page">
-  <div class="hdr"><div class="brand">Espacio</div><div class="tag">06 / Entender el disco</div></div>
-  <h1>Lo que más ocupa.<br>Lo que cambia.</h1>
-  <p class="lead">Dos vistas de solo lectura para saber qué pesa y cómo evoluciona el espacio libre.</p>
-  <div class="pill">Esquema de producto · Datos ficticios</div>
-  <div class="cols" style="margin-top:7mm">
-    <div class="card" style="padding:5mm">
-      <div class="kpil">Mapa de espacio</div>
-      <svg viewBox="0 0 100 78" style="width:100%;margin-top:3mm;border-radius:3mm">
-        <rect x="0" y="0" width="52" height="46" fill="#2F5BEA"/><rect x="53" y="0" width="47" height="26" fill="#5B86FF"/><rect x="53" y="27" width="47" height="19" fill="#7E9CFF"/>
-        <rect x="0" y="47" width="34" height="31" fill="#4B3FD6"/><rect x="35" y="47" width="30" height="31" fill="#8A7CF0"/><rect x="66" y="47" width="34" height="31" fill="#A9C0FF"/>
-        <g font-family="Arial" font-size="4.2" fill="#fff" font-weight="700"><text x="3" y="8">Xcode</text><text x="56" y="8">Docker</text><text x="56" y="35">Caches</text><text x="3" y="55">Apps</text><text x="38" y="55">Medios</text><text x="69" y="55" fill="#0E1B3D">Otros</text></g>
-      </svg>
-      <p class="small" style="margin-top:3mm">Pulsar una carpeta abre una hoja con su contenido, nivel a nivel.</p>
-    </div>
-    <div class="card" style="padding:5mm">
-      <div class="kpil">Historial de espacio libre</div>
-      <svg viewBox="0 0 100 78" style="width:100%;margin-top:3mm">
-        <line x1="4" y1="55" x2="98" y2="55" stroke="#F0652B" stroke-width=".7" stroke-dasharray="2 2"/><text x="6" y="52" font-family="Arial" font-size="4" fill="#F0652B">umbral de aviso</text>
-        <polyline points="4,18 18,22 30,26 44,30 56,38 66,60 78,30 90,32 98,28" fill="none" stroke="#2F5BEA" stroke-width="1.8" stroke-linejoin="round"/>
-        <circle cx="66" cy="60" r="2.2" fill="#F0652B"/><circle cx="78" cy="30" r="2.2" fill="#2F5BEA"/>
-        <text x="62" y="70" font-family="Arial" font-size="4" fill="#5B6378">crece</text><text x="72" y="24" font-family="Arial" font-size="4" fill="#2F5BEA">limpieza</text>
-      </svg>
-      <p class="small" style="margin-top:3mm">Se mide cada 5 minutos con la app abierta; cada limpieza guarda lo quitado y el aumento medido.</p>
-    </div>
-  </div>
-  <div class="cols" style="margin-top:10mm">
-    <div><h2>Más que carpetas</h2><p class="small">Pestaña de aplicaciones «sin abrir desde hace N meses» (según Spotlight) y archivos de más de 500 MB, con Quick Look, menú contextual, arrastrar a Finder y ocultar de la lista.</p></div>
-    <div><h2>Causas, no solo síntomas</h2><p class="small">El crecimiento comparable entre análisis permite explicar qué aplicación llena el disco y sugerir prevención en lugar de limpiar una y otra vez.</p></div>
-  </div>
-  <div class="note">Diagramas explicativos sin datos reales. Fecha de acceso y señales de Spotlight son pistas, no prueba de la última apertura de una aplicación o archivo.</div>
-  <div class="ftr"><span>Briefing de producto / Nov 2026</span><span>07 / 12</span></div>
+  <div class="hdr"><div class="brand">Espacio</div><div class="tag">07 / Lo que se respeta</div></div>
+  <h1>Hay cosas que<br>se miran y no se tocan.</h1>
+  <p class="lead">La Papelera, las copias de seguridad y los snapshots tienen reglas propias: informar primero, actuar solo donde es seguro.</p>
+  <div class="row"><div class="num">01</div><div><h3>Papelera</h3><p>Se contabiliza aparte y mover a la Papelera no se presenta como espacio liberado. Vaciarla es irreversible y requiere una decisión separada; hoy está bloqueado. Solo se puede eliminar de forma definitiva el lote que movió la propia app, tras una segunda revisión.</p></div></div>
+  <div class="row"><div class="num">02</div><div><h3>Time Machine</h3><p>No se manipula su almacenamiento. Las copias de seguridad, bibliotecas, bases de datos y máquinas virtuales están protegidas por NeverTouch: nunca se proponen por tamaño.</p></div></div>
+  <div class="row"><div class="num">03</div><div><h3>Snapshots locales</h3><p>Solo informativo: se listan con el comando documentado por Apple (<i>tmutil listlocalsnapshots</i>). No se ejecutan comandos de borrado y su recuperación se declara desconocida.</p></div></div>
+  <div class="row"><div class="num">04</div><div><h3>Volúmenes</h3><p>El destino por defecto es el volumen Data principal. Unidades externas y de red requieren inclusión explícita; el volumen System sellado y los datos de otros usuarios no se tocan.</p></div></div>
+  <div class="callout"><h4>Informar no es autorizar.</h4><p>Que Espacio vea un elemento y lo explique no le da permiso para modificarlo. Cada mutación exige su propia regla verificada y la aprobación del usuario.</p></div>
+  <div class="note">La cuarentena privada de la app no se purga por antigüedad y todo lo que queda pendiente de resolver se conserva aunque rote el diario.</div>
+  <div class="ftr"><span>Briefing de producto / Nov 2026</span><span>08 / 17</span></div>
 </section>
 
-<!-- 08 AVISAR -->
+<!-- 09 ENTENDER (capturas reales) -->
+<section class="page">
+  <div class="hdr"><div class="brand">Espacio</div><div class="tag">08 / Entender el disco</div></div>
+  <h1>Lo que más ocupa.<br>Lo que cambia.</h1>
+  <p class="lead">Dos vistas de solo lectura: qué pesa ahora y cómo ha evolucionado el espacio libre.</p>
+  <div class="cols" style="margin-top:8mm;align-items:flex-start;gap:7mm">
+    <div>
+      <img class="shot" src="img/consumers-crop.jpg" style="width:88mm">
+      <div class="cap">Mapa de espacio en Carpetas, Aplicaciones y Archivos grandes. Un nombre de proyecto privado se ha difuminado.</div>
+    </div>
+    <div>
+      <img class="shot" src="img/history-crop.jpg" style="width:88mm">
+      <div class="cap">Historial real: casi cuatro semanas de espacio libre, limpiezas (líneas verticales) y umbral de aviso (naranja).</div>
+    </div>
+  </div>
+  <div class="cols" style="margin-top:9mm">
+    <div><h2>Más que carpetas</h2><p class="small">Pestaña de aplicaciones «sin abrir desde hace N meses» (según Spotlight) y archivos de más de 500 MB. Pulsar una carpeta abre una hoja con su contenido, nivel a nivel; nada de la lista se borra desde ahí.</p></div>
+    <div><h2>Causas, no solo síntomas</h2><p class="small">Se registra el espacio libre cada 5 minutos con la app abierta. El crecimiento comparable entre análisis ayuda a explicar qué aplicación llena el disco y a prevenirlo.</p></div>
+  </div>
+  <div class="callout navy" style="margin-top:9mm"><h4>El disco de este Mac se ha vaciado y llenado varias veces en un mes.</h4><p>La gráfica muestra picos de más de 30 GB libres tras limpiar y caídas por debajo del umbral de 10 GB: la prueba de por qué hace falta prevenir y no solo limpiar.</p></div>
+  <div class="note">Capturas reales de la app instalada, 19 de noviembre de 2026. Fecha de acceso y señales de Spotlight son pistas, no prueba de la última apertura de una aplicación o archivo.</div>
+  <div class="ftr"><span>Briefing de producto / Nov 2026</span><span>09 / 17</span></div>
+</section>
+
+<!-- 10 PRIMER USO Y DETALLES -->
+<section class="page">
+  <div class="hdr"><div class="brand">Espacio</div><div class="tag">09 / Primer uso y detalles</div></div>
+  <h1>Se explica solo.<br>Se deja interrumpir.</h1>
+  <p class="lead">Una introducción de tres pasos y pequeños detalles que hacen que revisar no cueste.</p>
+  <div class="kpis">
+    <div class="card"><div class="kpil">Paso 1</div><h3>Qué mira</h3><p>Primero lo que las apps regeneran solas y después lo que más ocupa. Todo en el Mac: sin subidas ni telemetría.</p></div>
+    <div class="card"><div class="kpil">Paso 2</div><h3>Qué no toca</h3><p>Nada se elimina sin tu aprobación. Los archivos personales solo van a la Papelera si tú lo decides, con ⌘Z para deshacer.</p></div>
+    <div class="card"><div class="kpil">Paso 3</div><h3>Un permiso</h3><p>Espacio solo abre la pantalla de Acceso total al disco; el permiso lo das tú. La introducción se puede repetir desde Ajustes.</p></div>
+  </div>
+  <div class="cols" style="margin-top:10mm;align-items:flex-start;gap:8mm">
+    <div style="flex:none;width:92mm">
+      <img class="shot" src="img/tumes-crop.jpg" style="width:92mm">
+      <div class="cap">«Tu mes», en el Historial: orientado al progreso, con cifras reales.</div>
+    </div>
+    <div style="flex:1">
+      <h2>Revisar más tarde</h2><p class="small">Una decisión aplazada conserva la selección y caduca a los 5 minutos. Hay tiempo restante estimado durante el análisis.</p>
+      <h2 style="margin-top:6mm">Vista previa y contexto</h2><p class="small">Quick Look con espacio, Finder con Intro, menú contextual (copiar ruta, Terminal, ocultar de la lista) y arrastrar al Finder.</p>
+    </div>
+  </div>
+  <div class="callout" style="margin-top:9mm"><h4>Tono cálido, sin dramatizar.</h4><p>Al terminar, háptica y sonido «Glass» (desactivables), progreso en el icono del Dock y mensajes como «Buen ritmo: cada limpieza deja a tu Mac con más margen».</p></div>
+  <div class="note">Háptica, sonido, insignia del Dock y extra de barra de menús se controlan desde Ajustes (⌘,).</div>
+  <div class="ftr"><span>Briefing de producto / Nov 2026</span><span>10 / 17</span></div>
+</section>
+
+<!-- 11 AVISAR -->
 <section class="page dark">
-  <div class="hdr"><div class="brand">Espacio</div><div class="tag">07 / Avisar y estar a mano</div></div>
+  <div class="hdr"><div class="brand">Espacio</div><div class="tag">10 / Avisar y estar a mano</div></div>
   <h1>Te avisa antes<br>de que falte.</h1>
   <p class="lead">Solo avisa; nunca borra por su cuenta.</p>
   <div class="cols" style="margin-top:14mm">
@@ -242,12 +307,12 @@ td { color:var(--mute); }
     <div style="font:3.6mm/1.55 Arial;color:#C5CFEF">Touch Bar nativa con acción contextual y progreso, Atajos y Spotlight (consultar el espacio libre, analizar, abrir lo que más ocupa, abrir el historial), menú del Dock, esquema de URL propio y «Abrir al iniciar sesión» opcional.</div>
   </div>
   <div class="note">El inicio de sesión está desactivado por defecto. La notificación se repite cada 5 minutos mientras la app esté abierta; la ventana puede cerrarse. Los Atajos son de solo lectura o abren la app.</div>
-  <div class="ftr"><span>Briefing de producto / Nov 2026</span><span>08 / 12</span></div>
+  <div class="ftr"><span>Briefing de producto / Nov 2026</span><span>11 / 17</span></div>
 </section>
 
-<!-- 09 SEGURIDAD -->
+<!-- 12 SEGURIDAD -->
 <section class="page">
-  <div class="hdr"><div class="brand">Espacio</div><div class="tag">08 / Seguridad y privacidad</div></div>
+  <div class="hdr"><div class="brand">Espacio</div><div class="tag">11 / Seguridad y privacidad</div></div>
   <h1>Dentro de tu Mac.<br>Nada sale de él.</h1>
   <p class="lead">Análisis, historial y reglas funcionan en local, con APIs públicas de Apple.</p>
   <div class="row"><div class="num">01</div><div><h3>Sin subidas ni telemetría</h3><p>No se envían archivos, huellas ni métricas. No se descargan reglas ni código, no se usa aprendizaje automático y no se leen contenidos personales.</p></div></div>
@@ -256,15 +321,38 @@ td { color:var(--mute); }
   <div class="row"><div class="num">04</div><div><h3>Cuida el propio Mac</h3><p>Reduce o pausa el trabajo con batería baja, modo de bajo consumo, calor serio o presión de memoria. Sus archivos propios tienen permisos 0600.</p></div></div>
   <div class="callout"><h4>El control permanece en el usuario.</h4><p>Cada acción que modifica archivos requiere revisión explícita y se puede deshacer o restaurar cuando es posible.</p></div>
   <div class="note">Espacio funciona fuera de App Sandbox para poder analizar el disco; la distribución externa necesitaría Developer ID y notarización. La firma local no es una notarización.</div>
-  <div class="ftr"><span>Briefing de producto / Nov 2026</span><span>09 / 12</span></div>
+  <div class="ftr"><span>Briefing de producto / Nov 2026</span><span>12 / 17</span></div>
 </section>
 
-<!-- 10 IDENTIDAD -->
+<!-- 13 IPHONE -->
 <section class="page">
-  <div class="hdr"><div class="brand">Espacio</div><div class="tag">09 / Identidad y experiencia visual</div></div>
+  <div class="hdr"><div class="brand">Espacio</div><div class="tag">12 / Espacio para iPhone</div></div>
+  <h1>Mismo concepto.<br>Otros límites.</h1>
+  <p class="lead">iOS aísla cada app, así que Espacio para iPhone libera lo que le pertenece: fotos, vídeos y archivos que el usuario elige.</p>
+  <div class="pill">Esquema de producto · No es una captura</div>
+  <div class="kpis" style="flex-wrap:wrap;margin-top:6mm">
+    <div class="card" style="flex:1 1 44%"><div class="kpil">Duplicados</div><h3>Copias exactas y parecidas</h3><p>SHA-256 del original para copias exactas; Vision y miniatura 16×16 para fotos muy parecidas. Se conserva el favorito o el más antiguo.</p></div>
+    <div class="card" style="flex:1 1 44%"><div class="kpil">Pesado</div><h3>Capturas y vídeos</h3><p>Capturas no favoritas y vídeos de más de 100 MB. Archivos grandes (≥ 25 MB) de una carpeta de Archivos elegida.</p></div>
+  </div>
+  <div class="kpis" style="margin-top:5mm">
+    <div class="card"><div class="kpil">Optimizar</div><h3>HEIC y HEVC</h3><p>PNG a HEIC y vídeos ≥ 1080p a HEVC. La copia mantiene fecha y lugar antes de ofrecer el original.</p></div>
+    <div class="card"><div class="kpil">iCloud</div><h3>Sin borrar</h3><p>En iCloud Drive solo quita la descarga local. En Fotos distingue lo que ocupa el iPhone de lo que vive solo en iCloud.</p></div>
+  </div>
+  <div class="cols" style="margin-top:10mm">
+    <div><h2>Widgets y Live Activity</h2><p class="small">Widget «Espacio libre» (pequeño, mediano, grande y de pantalla bloqueada) y Live Activity con Dynamic Island mientras corre LIMPIAR.</p></div>
+    <div><h2>Lo que iOS no permite</h2><p class="small">Tocar cachés de otras apps o «Datos del sistema». Una pantalla «Qué puede hacer» lo explica. El espacio de Fotos solo vuelve al vaciar «Eliminados recientemente» (30 días).</p></div>
+  </div>
+  <div class="callout"><h4>Nada se preselecciona.</h4><p>Fotos pide confirmación del sistema, y la app mide y muestra el cambio real. «Conservar todo» siempre está disponible.</p></div>
+  <div class="note">No está instalada en ningún iPhone: solo se ha probado en el simulador (iPhone 18 Pro, iOS 27). Los tamaños de recursos de Fotos se leen con claves KVC no públicas y deben revisarse antes de una distribución en App Store; el diálogo de borrado de Fotos y el selector de carpeta siguen sin probar.</div>
+  <div class="ftr"><span>Briefing de producto / Nov 2026</span><span>13 / 17</span></div>
+</section>
+
+<!-- 14 IDENTIDAD -->
+<section class="page">
+  <div class="hdr"><div class="brand">Espacio</div><div class="tag">13 / Identidad y experiencia visual</div></div>
   <h1>Nativo de Mac.<br>Lectura clara.</h1>
   <p class="lead">Interfaz con el lenguaje de Ajustes del Sistema: colores semánticos, tipografía SF y Liquid Glass en macOS 26 o posterior.</p>
-  <div style="display:flex;gap:6mm;margin-top:12mm;align-items:flex-start">
+  <div style="display:flex;gap:6mm;margin-top:11mm;align-items:flex-start">
     <div style="width:57mm;background:#F3F6FD;border-radius:3mm;padding:5mm;height:112mm">
       <div style="font:700 4.2mm Arial">Espacio</div>
       <div style="margin-top:4mm;border-radius:4mm;background:linear-gradient(160deg,#2F5BEA,#4B3FD6);color:#fff;padding:4mm">
@@ -287,16 +375,17 @@ td { color:var(--mute); }
       <h2 style="margin-top:7mm">Accesibilidad</h2><p class="small">VoiceOver, Reducir movimiento y transparencia, Aumentar contraste y Diferenciar sin color.</p>
     </div>
   </div>
+  <div class="callout" style="margin-top:12mm"><h4>Del esquema a la realidad.</h4><p>Las maquetas de arriba ilustran el modo claro, el oscuro y el estado de poco espacio. La captura real de Home (página 3) usa el modo oscuro de macOS con el mismo lenguaje.</p></div>
   <div class="note">Maquetas editoriales con cifras ficticias; no son capturas de la app. Español de origen con traducción al inglés.</div>
-  <div class="ftr"><span>Briefing de producto / Nov 2026</span><span>10 / 12</span></div>
+  <div class="ftr"><span>Briefing de producto / Nov 2026</span><span>14 / 17</span></div>
 </section>
 
-<!-- 11 ARQUITECTURA -->
+<!-- 15 ARQUITECTURA -->
 <section class="page">
-  <div class="hdr"><div class="brand">Espacio</div><div class="tag">10 / Arquitectura y entrega</div></div>
+  <div class="hdr"><div class="brand">Espacio</div><div class="tag">14 / Arquitectura y entrega</div></div>
   <h1>Un motor.<br>Varias superficies.</h1>
   <p class="lead">Swift 6 y SwiftPM, macOS 14 o superior. El motor no tiene interfaz y se prueba por separado.</p>
-  <div style="margin-top:11mm">
+  <div style="margin-top:7mm">
     <div class="card" style="background:var(--ink2);color:#fff"><div class="kpil" style="color:var(--mint)">StorageCore · motor</div><p style="font:3.5mm/1.5 Arial;color:#C5CFEF;margin-top:2mm">Acceso, escáner, seguridad (NeverTouch), inteligencia y planificación, duplicados, nube, diario y ejecución revisada. Reglas declarativas en JSON.</p></div>
     <div class="cols" style="margin-top:5mm">
       <div class="card"><div class="kpil">App macOS</div><p class="small">SwiftUI y AppKit: Home, «Lo que más ocupa», Historial, Ajustes, Touch Bar y Atajos.</p></div>
@@ -304,32 +393,64 @@ td { color:var(--mute); }
       <div class="card"><div class="kpil">App iPhone</div><p class="small">SwiftUI, iOS 17+. Mismo concepto con los límites de iOS; solo probada en simulador.</p></div>
     </div>
   </div>
-  <div class="steps" style="margin-top:12mm">
+  <div class="kpis" style="margin-top:6mm">
+    <div class="card"><div class="kpil">Pruebas del motor</div><div class="kpi">145</div><p>pruebas, 0 fallos. Ejecutadas el 19 de noviembre de 2026.</p></div>
+    <div class="card"><div class="kpil">Código</div><div class="kpi">~8.300</div><p>líneas de Swift en motor, app, widget y tests de macOS.</p></div>
+  </div>
+  <div class="steps" style="margin-top:6mm">
     <div class="step"><i>1</i><b>Compilar</b><span>release con SwiftPM</span></div><div class="arrow"></div>
     <div class="step"><i>2</i><b>Empaquetar</b><span>app, widget, Atajos</span></div><div class="arrow"></div>
     <div class="step"><i>3</i><b>Firmar</b><span>identidad estable</span></div><div class="arrow"></div>
     <div class="step"><i>4</i><b>Instalar</b><span>~/Applications</span></div><div class="arrow"></div>
     <div class="step"><i>5</i><b>Verificar</b><span>firma y reapertura</span></div>
   </div>
-  <div class="callout navy" style="margin-top:9mm"><h4>Los cambios llegan a la app instalada.</h4><p>La entrega no termina con el código ni con un bundle en <i>build/</i>: se instala en <i>~/Applications/Espacio.app</i>, se verifica la firma y se conservan datos y permisos.</p></div>
-  <div class="note">Suite de pruebas con fixtures sintéticos: 127 pruebas, 0 fallos en la última validación documentada (0.7.0). Esa cifra no se ha vuelto a medir para este briefing.</div>
-  <div class="ftr"><span>Briefing de producto / Nov 2026</span><span>11 / 12</span></div>
+  <div class="callout navy" style="margin-top:5mm"><h4>Los cambios llegan a la app instalada.</h4><p>Se instala en <i>~/Applications/Espacio.app</i>, se verifica la firma y se conservan datos y permisos; no basta con dejar un bundle en <i>build/</i>.</p></div>
+  <div class="note">Las pruebas usan fixtures sintéticos; ninguna destruye datos reales. Las pruebas de la app de iPhone (lógica y UI) no se han ejecutado para este briefing.</div>
+  <div class="ftr"><span>Briefing de producto / Nov 2026</span><span>15 / 17</span></div>
 </section>
 
-<!-- 12 ALCANCE -->
+<!-- 16 ALCANCE -->
 <section class="page">
-  <div class="hdr"><div class="brand">Espacio</div><div class="tag">11 / Alcance actual y siguiente paso</div></div>
+  <div class="hdr"><div class="brand">Espacio</div><div class="tag">15 / Alcance actual</div></div>
   <h1>La limpieza segura está.<br>La automática, no.</h1>
-  <p class="lead">Estado del producto a 19 de noviembre de 2026. Versión instalada: 0.8.0.</p>
-  <div style="margin-top:9mm">
+  <p class="lead">Estado del producto a 19 de noviembre de 2026. Versión instalada: 0.8.0 (build 9).</p>
+  <div style="margin-top:8mm">
   <div class="state"><div class="k"><small>Disponible</small><b>Analizar y limpiar con revisión</b></div><p>Análisis amplio, lotes revisados (npm, Descargas, Xcode, Docker, cachés), Papelera y deshacer, historial, mapa de espacio, avisos, widget, Touch Bar y Atajos.</p></div>
   <div class="state"><div class="k"><small>Bloqueado por diseño</small><b>Automatización</b></div><p>Autopilot, vaciado de Papelera, archivado real y evicción de nube siguen bloqueados en el código hasta validarse con pruebas reales.</p></div>
   <div class="state"><div class="k"><small>Pendiente de validación</small><b>Casos reales</b></div><p>Revocación de permisos, proveedores de nube, volúmenes externos, reposo, batería, presión térmica y fallo eléctrico. Falta también la app de iPhone en un dispositivo.</p></div>
   <div class="state"><div class="k"><small>Pendiente de definición</small><b>Distribución</b></div><p>Developer ID y notarización para repartirla fuera de este Mac. Helper privilegiado, análisis incremental y más ecosistemas especializados.</p></div>
   </div>
-  <div style="border-top:.3mm solid var(--line);padding-top:7mm;font:900 11mm/1.12 'Arial Black';color:var(--blue)">Más espacio.<br>Sin perder lo importante.</div>
-  <div style="font:2.5mm/1.45 Arial;color:var(--mute);margin-top:4mm;padding-bottom:26mm">Base documental: README, CONCEPTO_DEL_PRODUCTO y documentos de auditoría de Espacio. Estructura editorial inspirada en el briefing de Swingder.</div>
-  <div class="ftr"><span>Briefing de producto / Nov 2026</span><span>12 / 12</span></div>
+  <div class="callout"><h4>Una cuestión de versión.</h4><p>El <i>Info.plist</i> instalado indica 0.8.0, mientras que el README ya documenta funciones etiquetadas 0.9.0 (historial, mapa de espacio, más ecosistemas), que existen en el código. Conviene fijar una versión oficial y alinear los documentos.</p></div>
+  <div class="note">Base documental: README, CONCEPTO_DEL_PRODUCTO y documentos de auditoría de Espacio, más ejecución de pruebas y capturas de la app instalada el 19 de noviembre de 2026.</div>
+  <div class="ftr"><span>Briefing de producto / Nov 2026</span><span>16 / 17</span></div>
+</section>
+
+<!-- 17 HOJA DE RUTA -->
+<section class="page dark">
+  <div class="hdr"><div class="brand">Espacio</div><div class="tag">16 / Siguiente paso</div></div>
+  <h1>Primero ordenar.<br>Después validar.<br>Al final, automatizar.</h1>
+  <p class="lead">Propuesta de orden según lo que bloquea cada etapa; no es un compromiso de fechas.</p>
+  <div style="margin-top:11mm">
+    <div style="display:flex;border-top:.3mm solid rgba(255,255,255,.3);padding:6mm 0">
+      <div style="width:36mm;flex:none"><span class="chip">Ahora</span><div style="font:700 4.8mm Arial;margin-top:3mm">Poner al día</div></div>
+      <div style="font:3.5mm/1.55 Arial;color:#C5CFEF">Fijar la versión oficial y alinear README, concepto, auditoría y diseño con lo que ya hace la app. Capturar el flujo de revisión real para completar el briefing.</div>
+    </div>
+    <div style="display:flex;border-top:.3mm solid rgba(255,255,255,.3);padding:6mm 0">
+      <div style="width:36mm;flex:none"><span class="chip">Después</span><div style="font:700 4.8mm Arial;margin-top:3mm">Validar en real</div></div>
+      <div style="font:3.5mm/1.55 Arial;color:#C5CFEF">Ensayos controlados: revocación de Acceso total al disco, volúmenes externos, reposo y batería, proveedores de nube con cuentas de prueba. Probar la app de iPhone en un dispositivo.</div>
+    </div>
+    <div style="display:flex;border-top:.3mm solid rgba(255,255,255,.3);padding:6mm 0">
+      <div style="width:36mm;flex:none"><span class="chip">Luego</span><div style="font:700 4.8mm Arial;margin-top:3mm">Ampliar</div></div>
+      <div style="font:3.5mm/1.55 Arial;color:#C5CFEF">Más ejecutores especializados con propietario, versión y actividad verificables; análisis incremental entre sesiones con FSEvents.</div>
+    </div>
+    <div style="display:flex;border-top:.3mm solid rgba(255,255,255,.3);border-bottom:.3mm solid rgba(255,255,255,.3);padding:6mm 0">
+      <div style="width:36mm;flex:none"><span class="chip">Más adelante</span><div style="font:700 4.8mm Arial;margin-top:3mm">Distribuir y automatizar</div></div>
+      <div style="font:3.5mm/1.55 Arial;color:#C5CFEF">Developer ID y notarización; helper privilegiado mínimo con SMAppService; archivado y evicción reales; Autopilot solo cuando las etapas anteriores estén demostradas.</div>
+    </div>
+  </div>
+  <div style="font:900 11mm/1.12 'Arial Black';color:var(--mint);margin-top:12mm">Más espacio.<br>Sin perder lo importante.</div>
+  <div class="note" style="bottom:17mm">Estructura editorial inspirada en el briefing de Swingder.</div>
+  <div class="ftr"><span>Briefing de producto / Nov 2026</span><span>17 / 17</span></div>
 </section>
 
 </body>

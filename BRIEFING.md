@@ -98,7 +98,7 @@ swift test --scratch-path /tmp/storage-autopilot-v2
 
 ## 6. Calidad y pruebas
 
-- Suite XCTest con **fixtures sintéticos**; ninguna prueba destructiva usa datos reales. Última cifra documentada: 127 pruebas, 0 fallos (0.7.0). No se ha vuelto a ejecutar en este análisis.
+- Suite XCTest con **fixtures sintéticos**; ninguna prueba destructiva usa datos reales. Ejecución del 19 de noviembre de 2026: 145 pruebas, 0 fallos (`swift test`). La app de iPhone no se ha probado en este análisis.
 - Cubre identidad y contenido cambiado, symlinks/hardlinks, sparse/clones APFS, paquetes como unidades, NeverTouch, acceso denegado vs ausente, nube, diario e interrupciones, duplicados, presión de recursos y restauración.
 - iOS: tests de lógica y UITests del flujo LIMPIAR → revisión → mover.
 
