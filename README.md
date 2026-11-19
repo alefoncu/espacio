@@ -2,13 +2,13 @@
 
 El concepto, alcance y criterios del producto están definidos en [CONCEPTO_DEL_PRODUCTO.md](CONCEPTO_DEL_PRODUCTO.md).
 
-App SwiftUI local con una sola acción principal: **LIMPIAR**. Versión 0.7.0 con análisis conservador y **ejecución real de lotes revisados**. El motor calcula el análisis, las oportunidades, las comprobaciones y el objetivo detrás de ese botón. Los casos ambiguos aparecen en decisiones agrupadas; nada desconocido se elimina automáticamente.
+App SwiftUI local con una sola acción principal: **LIMPIAR**. Versión 0.9.0 con análisis conservador y **ejecución real de lotes revisados**. El motor calcula el análisis, las oportunidades, las comprobaciones y el objetivo detrás de ese botón. Los casos ambiguos aparecen en decisiones agrupadas; nada desconocido se elimina automáticamente.
 
 ## Uso local
 
 La app se instala en `~/Applications/Espacio.app`. El acceso se concede manualmente en Ajustes del Sistema → Privacidad y seguridad → Acceso total al disco. El motor verifica lecturas reales, por ubicación, cada sesión; una preferencia o checkbox nunca acredita acceso. La compilación usa una identidad Apple Development disponible en el llavero, conservando el identificador de la app. La firma ad hoc anterior cambiaba su identidad en cada compilación. Al migrar a la firma estable hay que volver a autorizar esta versión manualmente una vez; después las actualizaciones deben mantener un requisito de firma compatible.
 
-La pantalla de acceso tiene una única acción. Home tiene una única acción; cambia a DETENER durante el análisis y a LISTO al terminar. No hay barras de progreso inventadas, pestañas ni botones de categorías. Los diagnósticos solo están disponibles en builds DEBUG mediante el menú Ayuda y ⌥⌘D.
+La pantalla de acceso tiene una única acción. Home tiene una única acción; cambia a DETENER durante el análisis y a LISTO al terminar. Muestra el avance real del análisis (elementos revisados y fase actual), sin cifras inventadas. La barra lateral tiene tres secciones de solo lectura (Limpieza, Lo que más ocupa, Historial); ninguna ejecuta limpiezas. Los diagnósticos solo están disponibles en builds DEBUG mediante el menú Ayuda y ⌥⌘D.
 
 «Dar acceso completo» abre directamente la sección Acceso total al disco de Privacidad y seguridad, mediante el destino documentado por Apple. El permiso se activa manualmente; al volver se verifican de nuevo las lecturas reales.
 
@@ -49,7 +49,7 @@ El recorrido tiene límites de recursos explícitos (2 millones de elementos; en
 
 ## Límites explícitos
 
-Esta versión no equivale al producto v6 final. Los analizadores especializados todavía clasifican conservadoramente; no acreditan limpieza segura de cada ecosistema. La autorización automática general sigue bloqueada; la ejecución nueva exige revisión explícita de los lotes estrechos descritos arriba y vuelve a verificar sus precondiciones. El helper es un contrato de preflight, no un servicio privilegiado instalado. Las operaciones irreversibles generales, Empty Trash, el archivado real, la evicción real y el Autopilot posterior siguen bloqueados por código, no solo por interfaz. El borrado definitivo está disponible para objetos de compilación verificables, lotes propios de Papelera y descargas de la caché npm con aprobación explícita.
+Esta versión no equivale al producto v6 final. Los analizadores especializados todavía clasifican conservadoramente; no acreditan limpieza segura de cada ecosistema. La autorización automática general sigue bloqueada; la ejecución nueva exige revisión explícita de los lotes estrechos descritos arriba y vuelve a verificar sus precondiciones. El helper es un contrato de preflight, no un servicio privilegiado instalado. Las operaciones irreversibles generales, el archivado real, la evicción real y el Autopilot posterior siguen bloqueados por código, no solo por interfaz. Desde 0.8.0, «Vaciar la Papelera» se ofrece como decisión aparte (irreversible, nunca preseleccionada) y solo se ejecuta tras la aprobación explícita del usuario. El borrado definitivo está disponible para objetos de compilación verificables, lotes propios de Papelera y descargas de la caché npm con aprobación explícita.
 
 No se usa ML, no se descargan reglas y no se analizan contenidos personales. El hashing se limita a candidatos de instaladores en Descargas. No se accede a bases Apple privadas ni se intenta evadir TCC/SIP/FileVault. No hay subidas, telemetría ni fingerprints externos.
 

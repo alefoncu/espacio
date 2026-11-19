@@ -63,4 +63,5 @@ Los widgets se adaptan a claro y oscuro: fondo `windowBackgroundColor` con un ve
 - **Delight**: háptica y sonido «Glass» al terminar (desactivables), progreso en el icono del Dock, tono cálido en los textos.
 - **Visuales**: gráfica de tendencia con color según estado, umbral, selección con cursor y animación de dibujo; resumen «Tu mes» orientado al progreso.
 - **Localización**: `Resources/en.lproj/Localizable.strings` (español de origen). Los textos estáticos que genera `StorageCore` se traducen con `L()` (clave = texto en español); las frases con cifras siguen en español.
-- **No implementado**: App Intents/Atajos y Control Center (SwiftPM no genera los metadatos de App Intents; requiere proyecto Xcode) y sugerencia en el widget (sin App Group no comparte datos con la app). Sustitutos: menú del Dock y extra de barra de menús.
+- **App Intents/Atajos**: implementados en `Intents.swift` (consultar espacio libre, analizar, abrir lo que más ocupa, abrir el historial; solo lectura o abren la app). `scripts/build-app.sh` genera sus metadatos con el procesador de Xcode; si falla, la app se instala sin Atajos.
+- **No implementado**: Control Center y sugerencia en el widget (sin App Group no comparte datos con la app). Sustitutos: menú del Dock y extra de barra de menús.

@@ -4,7 +4,7 @@ Los tests utilizan exclusivamente fixtures sintéticos independientes. Las escri
 
 ## Automatizado
 
-Última ejecución: **100 pruebas, 0 fallos**. Los tests de planificación y presión usan dependencias de capacidad/recursos controladas para que el estado del Mac no cambie el resultado de los fixtures.
+Última ejecución (2026-11-19, `swift test`): **145 pruebas, 0 fallos**. Las 100 pruebas del 2026-10-08 se han ampliado desde entonces. Los tests de planificación y presión usan dependencias de capacidad/recursos controladas para que el estado del Mac no cambie el resultado de los fixtures.
 
 - Identidad y contenido modificado, incluido mismo tamaño; reemplazo por enlace; archivo movido o eliminado.
 - Symlinks, escapes y bucles; enlaces duros y solapamiento de raíces.

@@ -110,10 +110,12 @@ El resultado se evalúa por cobertura y precisión, datos del sistema explicados
 
 Este documento define el producto objetivo; no afirma que todas sus capacidades estén implementadas.
 
-La versión 0.7.0 dispone de análisis conservador, reglas de protección, capacidades de acceso, modelos de almacenamiento, Shadow/planner y ejecución de determinados lotes revisados, incluida una regla estrecha para descargas antiguas de la caché npm verificadas mediante SHA-512. Eso no acredita todavía el análisis universal, todos los detectores especializados ni el Autopilot completo.
+La versión 0.9.0 (antes 0.7.0) dispone de análisis conservador, reglas de protección, capacidades de acceso, modelos de almacenamiento, Shadow/planner y ejecución de determinados lotes revisados, incluida una regla estrecha para descargas antiguas de la caché npm verificadas mediante SHA-512. Eso no acredita todavía el análisis universal, todos los detectores especializados ni el Autopilot completo.
 
 La versión 0.7.0 elimina el fin prematuro del análisis dirigido, prioriza hallazgos relevantes al agotar el presupuesto de retención y añade recomendaciones agrupadas de temporales, registros antiguos, descargas e instaladores antiguos, grandes consumidores y actividad antigua observada. La verificación de duplicados locales se amplía a carpetas personales, con presupuesto acotado y protección del contexto. La cobertura restante y los ejecutores especializados deben seguir ampliándose y validándose. Detectar una oportunidad y disponer de una operación segura para ejecutarla son avances distintos.
 
 El seguimiento técnico detallado permanece en [la auditoría de la especificación](docs/SPEC-AUDIT.md), [la auditoría de APIs](docs/API-AUDIT.md) y [la matriz de pruebas](docs/TEST-MATRIX.md).
 
 **Espacio debe ser el gestor que mejor entiende el Mac, recupera el espacio que hace falta y sabe cuándo dejar un archivo en paz.**
+
+Desde 0.8.0 se añaden decisiones nuevas de ejecución revisada (simuladores de Xcode, imágenes de Docker sin usar, más cachés de desarrollo), un historial de espacio libre y limpiezas, el mapa de espacio, avisos de poco espacio y extras de plataforma (widget, Touch Bar, Atajos). Siguen sin implementarse la automatización general, el archivado real y la evicción de nube.

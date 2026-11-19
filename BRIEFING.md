@@ -44,11 +44,11 @@ Existe además una versión para iPhone (SwiftUI, iOS 17+) con el mismo concepto
 Capacidades de borrado/traslado **disponibles hoy**, siempre con aprobación explícita y reversibilidad cuando es posible:
 
 - Caché npm (blobs SHA-512 verificados, ≥14 días, lote máx. 256 archivos).
-- Instaladores DMG/PKG/XIP y documentos admitidos de Descargas → Papelera, con segunda revisión para eliminar definitivamente solo el lote propio (nunca vaciar la Papelera).
+- Instaladores DMG/PKG/XIP y documentos admitidos de Descargas → Papelera, con segunda revisión para eliminar definitivamente solo el lote propio (vaciar la Papelera es una decisión aparte, irreversible y nunca preseleccionada).
 - Objetos de compilación Mach-O de Xcode (limitados; en producción aplazados mientras no haya comprobación de actividad con API pública).
 - Desde 0.8.0: purga de cuarentena de cachés de solo lectura, simuladores de Xcode (`simctl delete`), imágenes Docker sin usar en Colima, y más cachés regenerables (pub, Expo, Android, CocoaPods, Xcode docs). Desde 0.9.0: Bun, Yarn, Cargo, rustup, Conda, Unity, Adobe, Maven, NuGet.
 
-**Bloqueado por código** (no solo por interfaz): automatización general (`RolloutPolicy.productionMutationValidated = false`), vaciado general de Papelera, archivado transaccional real, evicción real de nube (nunca hay fallback EVICT → DELETE) y Autopilot posterior.
+**Bloqueado por código** (no solo por interfaz): automatización general (`RolloutPolicy.productionMutationValidated = false`), archivado transaccional real, evicción real de nube (nunca hay fallback EVICT → DELETE) y Autopilot posterior.
 
 ## 4. Arquitectura
 
