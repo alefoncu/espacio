@@ -11,7 +11,7 @@ public struct DirectScanner: Sendable {
         var retention = CandidateRetention(limit: retainLimit)
         let userTemporaryRoot = PathPolicy.userTemporaryDirectory()
         let initialBudget = resourceBudget ?? ResourceBudget.current()
-        if initialBudget.memoryPressureHigh || initialBudget.thermalSerious { report.truncated = true; return report }
+        if initialBudget.memoryPressureHigh || initialBudget.thermalSerious { report.truncated = true; report.truncationReason = initialBudget.memoryPressureHigh ? .memoryPressure : .thermal; return report }
         let reader = MetadataReader()
         let database = RuleDatabase.bundled()
         let knowledge = KnowledgeMatcher(database: database, home: home)
@@ -115,6 +115,10 @@ public struct DirectScanner: Sendable {
                 return descend
             } catch { issue(url, error); return false }
         }
+        func truncate() {
+            report.truncated = true
+            report.truncationReason = report.examined >= limit ? .itemLimit : (resources.blockedBy ?? .other)
+        }
         var completedRoots = 0
         rootProgress(0, roots.count)
         for root in roots {
@@ -128,7 +132,7 @@ public struct DirectScanner: Sendable {
             let previouslyScanned = processedRoots
             processedRoots.append(root)
             if Task.isCancelled { report.cancelled = true; break }
-            if report.examined >= limit || !resources.checkpoint() { report.truncated = true; break }
+            if report.examined >= limit || !resources.checkpoint() { truncate(); break }
             if PathPolicy.contains(home, root) {
                 switch ProjectBoundary().ancestors(of: root, home: home) {
                 case .project(let project): discoveredProjectRoots.append(project)
@@ -145,7 +149,7 @@ public struct DirectScanner: Sendable {
                     enumerator.skipDescendants(); continue
                 }
                 if Task.isCancelled { report.cancelled = true; break }
-                if report.examined >= limit || !resources.checkpoint() { report.truncated = true; break }
+                if report.examined >= limit || !resources.checkpoint() { truncate(); break }
                 if !examine(url, root: root), lastExaminedWasDirectory {
                     enumerator.skipDescendants()
                 }

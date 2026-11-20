@@ -126,10 +126,11 @@ public struct StorageIntelligenceEngine: Sendable {
             let hashBytes: Int64
             let duplicateSearchLimited: Bool
             let findings: [String: Int]
+            let truncationReason: String?
         }
         do {
             let counts = Dictionary(grouping: assessment.findings, by: { $0.kind.rawValue }).mapValues(\.count)
-            try store.write(AnalysisDiagnostics(observedAt: Date(), examined: report.examined, retained: report.candidates.count, traversalLimited: assessment.scanLimited, recommendationsLimited: assessment.recommendationsLimited, inaccessibleOrFailed: assessment.issues, excludedHierarchies: assessment.excludedHierarchies, duplicateGroups: report.duplicateGroups.count, hashBytes: report.hashBytes, duplicateSearchLimited: assessment.duplicatesLimited, findings: counts), name: "analysis-status.json")
+            try store.write(AnalysisDiagnostics(observedAt: Date(), examined: report.examined, retained: report.candidates.count, traversalLimited: assessment.scanLimited, recommendationsLimited: assessment.recommendationsLimited, inaccessibleOrFailed: assessment.issues, excludedHierarchies: assessment.excludedHierarchies, duplicateGroups: report.duplicateGroups.count, hashBytes: report.hashBytes, duplicateSearchLimited: assessment.duplicatesLimited, findings: counts, truncationReason: report.truncationReason?.rawValue), name: "analysis-status.json")
         } catch { errors.append("No se pudo guardar el resumen agregado del análisis.") }
         progress(AnalysisProgress(phase: .finished))
         return IntelligenceResult(access: access, capacityBefore: before, capacityAfter: after, volumes: volumes, snapshots: snapshots, applications: inventory, report: report, assessment: assessment, systemData: SystemDataAnalyzer().analyze(report), plan: plan, dryRun: dryRun, shadow: shadow, growth: growth, providerCapabilities: providers, measurement: RecoveryMeasurement(expectedRecoveredBytes: 0, beforeFreeBytes: before.available, afterFreeBytes: after.available, movedToTrashBytes: 0), storageErrors: errors)

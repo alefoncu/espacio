@@ -365,6 +365,7 @@ final class PrioritizedScanTests: XCTestCase {
         let emergency = DirectScanner(limit: 2, resourceBudget: .fixtureNormal).scan(roots: [priority, home], home: home)
         XCTAssertEqual(emergency.candidates.last?.name, "first.dmg")
         XCTAssertTrue(emergency.truncated)
+        XCTAssertEqual(emergency.truncationReason, .itemLimit)
     }
     func testTargetedScanChecksProjectAncestors() throws {
         let home = FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent(".storage-project-fixture-" + UUID().uuidString)
@@ -461,6 +462,7 @@ extension EngineTests {
         XCTAssertEqual(size?.complete, false)
         let report = DirectScanner(resourceBudget: pressure).scan(roots: [root], home: root)
         XCTAssertTrue(report.truncated)
+        XCTAssertEqual(report.truncationReason, .memoryPressure)
         XCTAssertEqual(report.examined, 0)
     }
 }

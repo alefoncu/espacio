@@ -78,6 +78,19 @@ public struct StorageCandidate: Identifiable, Codable, Sendable {
     public var scanFingerprint: String { fingerprint?.description ?? "UNKNOWN" }
 
 }
+/// Why a scan stopped before covering everything it was asked to.
+public enum TruncationReason: String, Codable, Sendable {
+    case itemLimit, memoryPressure, thermal, other
+    /// Spanish explanation shown to the user.
+    public var explanation: String {
+        switch self {
+        case .itemLimit: return "alcanzó el límite de elementos por análisis"
+        case .memoryPressure: return "el Mac tenía poca memoria disponible. Cierra apps pesadas y repítelo"
+        case .thermal: return "el Mac estaba demasiado caliente. Déjalo enfriar y repítelo"
+        case .other: return "límites de trabajo o recursos del Mac"
+        }
+    }
+}
 public struct ScanIssue: Codable, Sendable { public let path: String; public let state: AccessState; public let reason: String }
 public struct ScanReport: Codable, Sendable {
     public var candidates: [StorageCandidate] = []
@@ -86,6 +99,7 @@ public struct ScanReport: Codable, Sendable {
     public var allocatedBytes: Int64 = 0
     public var protectedBytes: Int64 = 0
     public var truncated = false
+    public var truncationReason: TruncationReason?
     public var cancelled = false
     public var started = Date()
     public var finished: Date?

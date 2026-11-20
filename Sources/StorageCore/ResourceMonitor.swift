@@ -39,6 +39,8 @@ struct WorkResourceGuard {
     private let supplied: ResourceBudget?
     private var snapshot: ResourceBudget
     private var nextCheck: TimeInterval = 0
+    /// Set when `checkpoint()` refuses to continue because of a resource, not a cancellation.
+    private(set) var blockedBy: TruncationReason?
     init(_ supplied: ResourceBudget? = nil) {
         self.supplied = supplied
         snapshot = supplied ?? ResourceBudget.current()
@@ -51,7 +53,8 @@ struct WorkResourceGuard {
             snapshot = supplied ?? ResourceBudget.current()
             nextCheck = now + 0.5
         }
-        if snapshot.thermalSerious || snapshot.memoryPressureHigh { return false }
+        if snapshot.memoryPressureHigh { blockedBy = .memoryPressure; return false }
+        if snapshot.thermalSerious { blockedBy = .thermal; return false }
         if refreshed && !snapshot.allowsHeavyWork { Thread.sleep(forTimeInterval: 0.05) }
         return !Task.isCancelled
     }

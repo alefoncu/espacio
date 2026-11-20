@@ -251,7 +251,7 @@ enum StorageSheet: Identifiable {
                 reviews = executionBlocked ? [] : proposed
                 message = reviews.isEmpty ? "Análisis terminado. No hay acciones suficientemente verificadas para ejecutar ahora." : "He preparado \(reviews.count) decisiones agrupadas."
                 if observed.truncated {
-                    message = "Análisis parcial por límites de trabajo o recursos del Mac. " + (reviews.isEmpty ? "Puedes repetirlo cuando el Mac tenga recursos disponibles." : "He preparado \(reviews.count) decisiones verificadas con lo analizado.")
+                    message = "Análisis parcial: " + (observed.truncationReason ?? .other).explanation + ". " + (reviews.isEmpty ? "Puedes repetirlo cuando el Mac tenga recursos disponibles." : "He preparado \(reviews.count) decisiones verificadas con lo analizado.")
                 }
             } catch is CancellationError { stopped = true; message = "Análisis detenido. Tus archivos se han conservado." }
             catch { failed = true; message = "No puedo completar el análisis con seguridad. Tus archivos se han conservado."; refresh() }
@@ -466,7 +466,7 @@ struct HomeView: View {
             if let cleaning = model.cleaningResult, cleaning.measurement.movedToTrashBytes > 0 {
                 return "\(bytes(cleaning.measurement.movedToTrashBytes)) en la Papelera."
             }
-            return model.report?.truncated == true ? "Análisis parcial por límites de recursos del Mac." : model.message
+            return model.report?.truncated == true ? "Análisis parcial: " + (model.report?.truncationReason ?? .other).explanation + "." : model.message
         }
         return model.message.isEmpty ? String(localized: "Busca datos que se regeneran solos y archivos que puedes revisar.") : model.message
     }
