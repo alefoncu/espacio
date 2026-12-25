@@ -136,7 +136,12 @@ struct HomeScreen: View {
                         .multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
                         .frame(maxWidth: 440)
                 }
+                if model.homeState == .working && !model.executing && model.foundSoFar > 0 {
+                    Label(String(localized: "Ya he encontrado \(fileBytes(model.foundSoFar)) que se regenera solo"), systemImage: "checkmark.circle")
+                        .font(.callout.weight(.medium)).foregroundStyle(.green).monospacedDigit()
+                }
                 actions
+                ProblemDetail(model: model)
                 if model.homeState == .idle, let last = model.cleaningLog.last { lastCleaning(last) }
                 Label("Nada se borra sin tu permiso.", systemImage: "lock.shield")
                     .font(.footnote).foregroundStyle(.secondary)
@@ -266,6 +271,23 @@ struct HomeScreen: View {
 
 extension String {
     var capitalizedFirst: String { prefix(1).uppercased() + dropFirst() }
+}
+
+/// The way out of a problem: see the file, and the technical text only if asked for.
+struct ProblemDetail: View {
+    let model: AppModel
+    var body: some View {
+        if !model.scanning && (model.errorDetail != nil || model.problemURL != nil) {
+            VStack(spacing: 8) {
+                if let url = model.problemURL { Button("Mostrar en Finder") { FileActions.reveal(url) } }
+                if let detail = model.errorDetail {
+                    DisclosureGroup("Detalle técnico") {
+                        Text(detail).font(.caption.monospaced()).textSelection(.enabled).frame(maxWidth: .infinity, alignment: .leading)
+                    }.font(.caption).foregroundStyle(.secondary)
+                }
+            }.frame(maxWidth: 440)
+        }
+    }
 }
 
 // MARK: - Results
@@ -489,6 +511,7 @@ struct DoneView: View {
                 if result.deferred > 0 || model.failed {
                     note(model.message)
                 }
+                ProblemDetail(model: model)
                 if trash != nil {
                     VStack(spacing: 8) {
                         Text("Lo que has movido sigue en la Papelera y todavía ocupa sitio.").font(.callout).multilineTextAlignment(.center)

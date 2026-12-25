@@ -126,35 +126,6 @@ extension View {
     }
 }
 
-/// Compact disk summary pinned to the bottom of the sidebar.
-struct SidebarStorageFooter: View {
-    let available: Int64?
-    let total: Int64?
-    private var freeFraction: Double { min(1, max(0, Double(available ?? 0) / Double(max(1, total ?? 1)))) }
-    private var low: Bool { (available ?? Int64.max) < LowSpaceMonitor.threshold }
-    private var tone: Color { low ? .orange : .accentColor }
-    var body: some View {
-        if let available, total != nil {
-            VStack(alignment: .leading, spacing: 6) {
-                HStack(spacing: 6) {
-                    SettingsIcon(symbol: "internaldrive.fill", color: .gray, size: 18)
-                    Text(FileManager.default.displayName(atPath: "/")).fontWeight(.semibold)
-                    Spacer(minLength: 0)
-                    // Con poco espacio, un símbolo además del color naranja (Diferenciar sin color).
-                    if low { Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(.orange) }
-                }.font(.caption)
-                ProgressView(value: 1 - freeFraction).tint(tone)
-                Text("\(ByteCountFormatter.string(fromByteCount: available, countStyle: .decimal)) libres")
-                    .font(.caption).foregroundStyle(.secondary).monospacedDigit()
-            }
-            .padding(12).frame(maxWidth: .infinity, alignment: .leading)
-            .widget()
-            .padding(10)
-            .accessibilityElement(children: .combine)
-        }
-    }
-}
-
 /// Plain button that dips slightly while pressed, as Apple's tiles do.
 struct PressableStyle: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {

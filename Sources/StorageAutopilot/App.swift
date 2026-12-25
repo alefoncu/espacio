@@ -27,6 +27,12 @@ enum StorageSheet: Identifiable {
     var reviews: [CleaningReview] = []
     /// What the user has ticked in the results. Survives refreshes of the list.
     var picked: Set<UUID> = []
+    /// Regenerable space already located while the full analysis is still running.
+    var foundSoFar: Int64 = 0
+    /// Technical text and file behind a problem, shown only on demand.
+    var errorDetail: String?
+    var problemURL: URL?
+    var growth: [GrowthFinding] = []
     /// Second, explicit step for what was just moved to the Trash.
     var trashReview: CleaningReview?
     var notice: String?
@@ -51,6 +57,8 @@ enum StorageSheet: Identifiable {
         Task { [weak self] in
             let (s, c) = await Task.detached(priority: .utility) { let log = ActivityLog(); return (log.samples(), log.cleanings()) }.value
             self?.samples = s; self?.cleaningLog = c
+            let history = (try? await StorageHistory().samples()) ?? []
+            self?.growth = RootCauseEngine().analyze(history)
         }
     }
     var consumersProgress = ""
@@ -106,7 +114,7 @@ enum StorageSheet: Identifiable {
             if accessWasReady && !snapshot.canStartCompleteAnalysis {
                 self.cancel(); self.report = nil; self.result = nil
                 self.clearResults(); self.cleaningResult = nil; self.presentedAssessment = nil; self.assessment = nil
-                self.message = "El acceso ha cambiado. Necesito verificarlo de nuevo."
+                self.message = String(localized: "El acceso ha cambiado. Necesito verificarlo de nuevo.")
             }
             self.capabilities = snapshot.capabilities
             self.accessReady = snapshot.canStartCompleteAnalysis
@@ -142,7 +150,8 @@ enum StorageSheet: Identifiable {
         case "results": reviews = PreviewFixtures.reviews(); picked = Self.preselection(reviews); report = ScanReport()
         case "confirm": reviews = PreviewFixtures.reviews(); picked = Set(resultItems.map(\.id)); report = ScanReport(); confirmingIrreversible = true
         case "done": cleaningResult = PreviewFixtures.result(); report = ScanReport(); capacity = PreviewFixtures.capacity(free: 16_390_000_000)
-        case "working": scanning = true; progress = 0.42; examined = 122_500; message = "Explorando carpetas…"
+        case "working": scanning = true; progress = 0.42; examined = 122_500; foundSoFar = 1_130_000_000; message = "Explorando carpetas…"
+        case "failed": failed = true; message = String(localized: "No he podido terminar el análisis. Tus archivos están intactos; prueba otra vez."); errorDetail = "NSPOSIXErrorDomain 28"
         case "nothing": report = ScanReport(); report?.truncated = true; report?.truncationReason = .memoryPressure
         default: break
         }
@@ -193,22 +202,33 @@ enum StorageSheet: Identifiable {
                     try await journal.replace(recovered)
                     if recovered.requiresRecovery {
                         self.executionBlocked = true
-                        self.message = "Una operación anterior quedó interrumpida. Archivo conservado en: \(recovered.stagingURL?.path ?? recovered.sourceURL.path). La ejecución está bloqueada hasta recuperarlo."
+                        self.problemURL = recovered.stagingURL ?? recovered.sourceURL
+                        self.errorDetail = self.problemURL?.path
+                        self.message = String(localized: "Una limpieza anterior quedó a medias. El archivo está guardado y no limpiaré nada más hasta que lo recuperes.")
                     }
                 }
-            } catch { executionBlocked = true; message = "El historial de operaciones requiere revisión; la ejecución permanece bloqueada." }
+            } catch { executionBlocked = true; errorDetail = error.localizedDescription; message = String(localized: "No puedo leer el registro de limpiezas anteriores, así que no voy a borrar nada. Puedes analizar y mirar.") }
         }
     }
     func scan() {
         guard !previewing else { return }
         guard !scanning, accessReady else { refresh(); return }
         progress = 0; analysisPhase = .access; currentDirectory = nil; failed = false; stopped = false
-        scanning = true; assessment = nil; presentedAssessment = nil; report = nil; result = nil; cleaningResult = nil; clearResults(); examined = 0; message = "Entendiendo tu Mac…"
+        scanning = true; assessment = nil; presentedAssessment = nil; report = nil; result = nil; cleaningResult = nil; clearResults(); examined = 0; message = String(localized: "Entendiendo tu Mac…")
+        foundSoFar = 0
+        if !executionBlocked { errorDetail = nil; problemURL = nil }
         let running = Set(NSWorkspace.shared.runningApplications.compactMap(\.bundleIdentifier))
         let eventID = changes.snapshot().latestEventID
         let generation = UUID(); scanGeneration = generation
         spotlight.start(home: FileManager.default.homeDirectoryForCurrentUser)
+        let glimpse = Task.detached(priority: .utility) { [self] in
+            let found = SmartCleaningEngine().discover()
+                .filter { $0.evidence.contains("PRESELECTED") && $0.recoverability != .irreversible }
+                .reduce(Int64(0)) { $0 + ($1.allocatedSize ?? 0) }
+            await MainActor.run { if self.scanning, self.scanGeneration == generation { self.foundSoFar = found } }
+        }
         task = Task { [self] in
+            defer { glimpse.cancel() }
             let worker = Task.detached(priority: .userInitiated) { [self] in
                 let home = FileManager.default.homeDirectoryForCurrentUser
                 let access = AccessCapabilityEngine().snapshot(home: home)
@@ -269,12 +289,12 @@ enum StorageSheet: Identifiable {
                 if analysis != nil && observed.isComplete { changes.markScanCompleted(startedEventID: eventID) }
                 else { changes.invalidate(reason: "Análisis dirigido; no acredita un análisis completo del disco.") }
                 // Always offer verified cleaning: the user asked for space, not for a target.
-                reviews = executionBlocked ? [] : proposed
+                reviews = executionBlocked ? [] : Self.worthAsking(proposed)
                 picked = Self.preselection(reviews)
                 if executionBlocked { } // keeps the recovery message visible
                 else { message = reviews.isEmpty ? String(localized: "He terminado de mirar. No hay nada que se pueda quitar con garantías.") : "" }
-            } catch is CancellationError { stopped = true; message = "Análisis detenido. Tus archivos se han conservado." }
-            catch { failed = true; message = "No puedo completar el análisis con seguridad. Tus archivos se han conservado."; refresh() }
+            } catch is CancellationError { stopped = true; message = String(localized: "Análisis detenido. Tus archivos se han conservado.") }
+            catch { failed = true; errorDetail = error.localizedDescription; message = String(localized: "No he podido terminar el análisis. Tus archivos están intactos; prueba otra vez."); refresh() }
             spotlight.stop(); scanning = false; task = nil
         }
     }
@@ -302,6 +322,9 @@ enum StorageSheet: Identifiable {
     }
     static func preselection(_ reviews: [CleaningReview]) -> Set<UUID> {
         Set(reviews.flatMap { review in review.candidates.filter { preselects($0, kind: review.kind) }.map(\.id) })
+    }
+    static func worthAsking(_ reviews: [CleaningReview]) -> [CleaningReview] {
+        DecisionThreshold.pruning(reviews) { preselects($0, kind: $1) }
     }
     private func clearResults() {
         reviews = []; picked = []; trashReview = nil; notice = nil; confirmingIrreversible = false
@@ -333,7 +356,7 @@ enum StorageSheet: Identifiable {
             let fresh = await withTaskCancellationHandler { await worker.value } onCancel: { worker.cancel() }
             scanning = false; task = nil
             guard !Task.isCancelled else { message = String(localized: "No se ha borrado nada."); clearResults(); stopped = true; return }
-            reviews = fresh
+            reviews = Self.worthAsking(fresh)
             picked = Set(resultItems.filter { item in
                 let path = item.candidate.url.path
                 // Irreversible items must be ticked again by hand after any refresh.
@@ -412,7 +435,8 @@ enum StorageSheet: Identifiable {
                     if outcome.requiresRecovery { failed = true; executionBlocked = true }
                 } catch {
                     failed = true
-                    message = "La ejecución se ha detenido. Comprueba el diario antes de volver a intentarlo: \(error.localizedDescription)"
+                    errorDetail = error.localizedDescription
+                    message = String(localized: "La limpieza se ha parado a mitad. Lo que no he tocado sigue igual; revisa el historial antes de repetirla.")
                     executionBlocked = (error as? CleaningExecutionError) == .journalUnavailable || (error as? CleaningExecutionError) == .retainedInQuarantine
                 }
                 done += review.candidates.count
@@ -442,12 +466,12 @@ enum StorageSheet: Identifiable {
     func cancel() { if scanning { stopped = true }; task?.cancel(); spotlight.stop() }
     func undoTrash() {
         guard !previewing, !scanning else { return }
-        scanning = true; progress = 0; message = "Restaurando archivos…"
+        scanning = true; progress = 0; message = String(localized: "Restaurando archivos…"); errorDetail = nil
         task = Task {
             do {
                 let count = try await ReviewedCleaningEngine().undoLastTrashReview()
-                message = count > 0 ? "\(count) archivos restaurados a Descargas." : "No hay un lote recuperable registrado."
-            } catch { message = "No se ha sobrescrito ningún archivo. No puedo completar la recuperación: \(error.localizedDescription)" }
+                message = count > 0 ? String(localized: "\(count) archivos restaurados a Descargas.") : String(localized: "No hay nada que deshacer.")
+            } catch { errorDetail = error.localizedDescription; problemURL = FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent(".Trash"); message = String(localized: "No he podido devolver los archivos. Siguen en la Papelera: puedes arrastrarlos tú a Descargas.") }
             cleaningResult = nil; trashReview = nil; scanning = false; task = nil; refresh()
         }
     }
@@ -472,12 +496,12 @@ enum StorageSheet: Identifiable {
         ]
         for destination in destinations {
             if let url = URL(string: destination), NSWorkspace.shared.open(url) {
-                message = "Activa Espacio en Acceso total al disco y vuelve a abrir la app."
+                message = String(localized: "Activa Espacio en Acceso total al disco y vuelve a abrir la app.")
                 return
             }
         }
         NSWorkspace.shared.open(URL(fileURLWithPath: "/System/Applications/System Settings.app"))
-        message = "Abre Privacidad y seguridad → Acceso total al disco y activa Espacio."
+        message = String(localized: "Abre Privacidad y seguridad → Acceso total al disco y activa Espacio.")
     }
 }
 
@@ -486,7 +510,7 @@ enum SidebarItem: Hashable {
 }
 extension Notification.Name { static let storageAutopilotSelectSection = Notification.Name("StorageAutopilotSelectSection") }
 
-// Native macOS layout: source-list sidebar, grouped forms and standard controls.
+// One screen: cleaning. The read-only views open on top of it and go back.
 struct HomeView: View {
     @State private var model: AppModel
     init(model: AppModel) { _model = State(initialValue: model) }
@@ -524,18 +548,17 @@ struct HomeView: View {
     private var progressDetail: String {
         model.executing ? "\(model.examined.formatted()) de \(model.executionTotal.formatted()) elementos" : "\(model.examined.formatted()) elementos revisados"
     }
-    @ViewBuilder private var detailView: some View {
-        switch selection ?? .overview {
+    @ViewBuilder private func destination(_ item: SidebarItem) -> some View {
+        switch item {
         case .overview:
-            HomeScreen(model: model, openHistory: { selection = .history }, openConsumers: { selection = .consumers }, remaining: remainingText)
-                .navigationTitle("Limpieza")
+            EmptyView()
         case .consumers:
             ConsumersView(consumers: model.consumers, files: model.largeFiles, loading: model.loadingConsumers, current: model.consumersProgress,
                           blocked: model.needsAccess ? .access : (model.scanning && model.consumers.isEmpty && !model.loadingConsumers ? .busy : nil),
-                          grantAccess: { model.permissions() }, rescan: { model.loadConsumers() }, tab: $consumersTab)
+                          grantAccess: { model.permissions() }, rescan: { model.loadConsumers() }, goToCleaning: { selection = .overview }, tab: $consumersTab)
                 .navigationTitle("Lo que más ocupa")
         case .history:
-            HistoryView(samples: model.samples, cleanings: model.cleaningLog).navigationTitle("Historial")
+            HistoryView(samples: model.samples, cleanings: model.cleaningLog, growth: model.growth).navigationTitle("Historial")
         }
     }
     private var touchBarLayout: TouchBarLayout {
@@ -546,7 +569,7 @@ struct HomeView: View {
             symbols: ["sparkles", "chart.pie", "clock.arrow.circlepath"],
             selected: sections.firstIndex(of: selection ?? .overview) ?? 0, enabled: available))]
         if model.scanning {
-            let operation = model.executing ? "Limpiando" : (model.message.hasPrefix("Restaurando") ? "Restaurando" : "Analizando")
+            let operation = model.executing ? "Limpiando" : (model.message == String(localized: "Restaurando archivos…") ? "Restaurando" : "Analizando")
             let percentage = min(1, max(0, model.progress)).formatted(.percent.precision(.fractionLength(0)))
             elements += [
                 .status(.init(text: model.progress > 0 ? operation + " · " + percentage : operation,
@@ -603,24 +626,26 @@ struct HomeView: View {
         default: break
         }
     }
+    /// The single screen, with the two read-only places pushed on top of it.
+    private var path: Binding<[SidebarItem]> {
+        Binding(get: { (selection ?? .overview) == .overview ? [] : [selection ?? .overview] },
+                set: { selection = $0.last ?? .overview })
+    }
     var body: some View {
-        NavigationSplitView {
-            List(selection: $selection) {
-                Section("Espacio") {
-                    Label { Text("Limpieza") } icon: { SettingsIcon(symbol: "sparkles", color: .blue) }.tag(SidebarItem.overview)
-                    Label { Text("Lo que más ocupa") } icon: { SettingsIcon(symbol: "chart.pie.fill", color: .purple) }.tag(SidebarItem.consumers)
-                    Label { Text("Historial") } icon: { SettingsIcon(symbol: "clock.arrow.circlepath", color: .orange) }.tag(SidebarItem.history)
+        NavigationStack(path: path) {
+            HomeScreen(model: model, openHistory: { selection = .history }, openConsumers: { selection = .consumers }, remaining: remainingText)
+                .navigationTitle("Espacio")
+                .toolbar {
+                    ToolbarItemGroup(placement: .primaryAction) {
+                        Button { selection = .consumers } label: { Label("Lo que más ocupa", systemImage: "chart.pie") }
+                            .labelStyle(.titleAndIcon).help("Lo que más ocupa (⌘2)")
+                        Button { selection = .history } label: { Label("Historial", systemImage: "clock.arrow.circlepath") }
+                            .labelStyle(.titleAndIcon).help("Historial (⌘3)")
+                    }
                 }
-            }
-            // The Cleaning screen already shows the disk; the summary is only needed elsewhere.
-            .safeAreaInset(edge: .bottom, spacing: 0) {
-                if selection != .overview { SidebarStorageFooter(available: model.capacity?.available, total: model.capacity?.total) }
-            }
-            .navigationSplitViewColumnWidth(min: 190, ideal: 210, max: 280)
-        } detail: {
-            detailView.id(selection ?? .overview)
+                .navigationDestination(for: SidebarItem.self) { item in destination(item) }
         }
-        .frame(minWidth: 680, minHeight: 480)
+        .frame(minWidth: 600, minHeight: 480)
         .background(NativeTouchBar(layout: touchBarLayout, action: touchBarAction).frame(width: 0, height: 0))
         .background(GeometryReader { proxy in
             Color.clear.onAppear { windowSize = proxy.size }.onChange(of: proxy.size) { _, size in windowSize = size }
@@ -632,7 +657,7 @@ struct HomeView: View {
             default: break
             }
         }
-        .onExitCommand { if model.scanning { model.cancel() } }
+        .onExitCommand { if model.scanning { model.cancel() } else { selection = .overview } }
         .onOpenURL { url in
             // Deep links from the desktop widget.
             switch url.host {
@@ -671,7 +696,10 @@ struct HomeView: View {
             Feedback.play(model.failed ? .warning : .success)
         }
         .onChange(of: model.failed) { _, failed in if failed { Feedback.play(.warning) } }
-        .onChange(of: model.homeState) { _, state in if state == .results { Feedback.play(.tap) } }
+        .onChange(of: model.homeState) { _, state in
+            if state == .results { Feedback.play(.tap) }
+            announce(state)
+        }
         .background(
             Color.clear.sheet(isPresented: Binding(get: { !onboardingDone }, set: { if !$0 { onboardingDone = true } })) {
                 OnboardingSheet(openSettings: { model.permissions() }, finish: { onboardingDone = true })
@@ -689,6 +717,17 @@ struct HomeView: View {
         .sheet(isPresented: $model.details) { diagnostics }
         .onReceive(NotificationCenter.default.publisher(for: Notification.Name("StorageAutopilotDebugReport"))) { _ in model.details = true }
         #endif
+    }
+    /// VoiceOver users are told when a long wait ends; the screen changing is silent otherwise.
+    private func announce(_ state: HomeState) {
+        let text: String? = switch state {
+        case .results: String(localized: "Análisis terminado. Hay cosas que puedes liberar.")
+        case .nothing: String(localized: "Análisis terminado. No hay nada que limpiar.")
+        case .done: String(localized: "Limpieza terminada.")
+        case .failed: model.message
+        default: nil
+        }
+        if let text { AccessibilityNotification.Announcement(text).post() }
     }
     private var diagnostics: some View {
         VStack(alignment: .leading, spacing: 16) {
@@ -848,9 +887,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     var body: some Scene {
         Window("Espacio", id: "home") { HomeView(model: model) }
             .windowToolbarStyle(.unified)
-            .defaultSize(width: 940, height: 680).windowResizability(.contentMinSize)
+            .defaultSize(width: 760, height: 700).windowResizability(.contentMinSize)
         .commands {
-            SidebarCommands()
             CommandGroup(before: .sidebar) {
                 Button("Limpieza") { NotificationCenter.default.post(name: .storageAutopilotSelectSection, object: SidebarItem.overview) }.keyboardShortcut("1")
                 Button("Lo que más ocupa") { NotificationCenter.default.post(name: .storageAutopilotSelectSection, object: SidebarItem.consumers) }.keyboardShortcut("2")

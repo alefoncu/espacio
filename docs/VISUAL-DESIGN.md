@@ -4,10 +4,9 @@ Interfaz 100 % nativa de macOS, con el lenguaje de Ajustes del Sistema y Utilida
 
 ## Estructura
 
-- Ventana con barra de título unificada y `NavigationSplitView`: barra lateral (Limpieza · Lo que más ocupa · Historial), atajos ⌘1, ⌘2 y ⌘3 en el menú Visualización.
+- Una sola pantalla (`NavigationStack`), sin barra lateral. «Lo que más ocupa» e «Historial» se abren desde la barra de herramientas o con ⌘2 y ⌘3, y vuelven con Atrás, ⌘1 o Esc.
 - El subtítulo de la ventana muestra el estado (Listo, Analizando…, Completado…).
 - Pantalla Limpieza con carácter de app de Apple (Fitness, Tiempo, widgets): tarjeta principal con anillo de espacio libre y cifra en SF Rounded, veredicto honesto (holgado / justo < 15 % / poco < 10 GB), tarjeta de limpieza con símbolo animado (pulse al analizar, bounce al terminar) y botón cápsula, tarjetas de herramientas y de actividad.
-- Barra lateral con iconos de color en cuadrado redondeado, como Ajustes del Sistema (azul Limpieza, morado Lo que más ocupa, naranja Historial).
 - Resto de secciones en formularios agrupados (`Form` con `.formStyle(.grouped)`), `LabeledContent`, `DisclosureGroup` y `ContentUnavailableView`.
 - Resumen del disco con el icono real del volumen y una barra Usado / Disponible como en Ajustes › General › Almacenamiento.
 - Decisiones en hojas estándar: cabecera con SF Symbol, lista con casillas y filas alternas, barra inferior con botón por defecto (`.borderedProminent`) y Cancelar (Esc).
@@ -26,11 +25,11 @@ Anillo blanco abierto con un pequeño círculo que sale por la abertura («respi
 
 ## Color y carácter
 
-Tarjeta principal con degradado vivo (azul-índigo; naranja-rojo si queda poco espacio) y contenido en blanco, como Fitness o Tiempo. Herramientas como tarjetas de color con glifo blanco, estilo Atajos, con elevación al pasar el ratón. El resto sigue con superficies nativas neutras y resumen del disco en la barra lateral.
+Tarjeta principal con degradado vivo (azul-índigo; naranja-rojo si queda poco espacio) y contenido en blanco, como Fitness o Tiempo. Herramientas como tarjetas de color con glifo blanco, estilo Atajos, con elevación al pasar el ratón. El resto sigue con superficies nativas neutras.
 
 ## Liquid Glass
 
-En macOS 26 o posterior las tarjetas (`widget`, `colorGlass`), la cápsula del veredicto, el resumen de la barra lateral y los botones principales usan `glassEffect` y los estilos `.glass` / `.glassProminent`; las tarjetas de herramientas son interactivas. Detrás, `AmbientBackdrop` aporta campos de color que el cristal refracta. En macOS 14 y 15 se mantienen las superficies con degradado y borde fino (`#available`).
+En macOS 26 o posterior las tarjetas (`widget`, `colorGlass`), la cápsula del veredicto y los botones principales usan `glassEffect` y los estilos `.glass` / `.glassProminent`; las tarjetas de herramientas son interactivas. Detrás, `AmbientBackdrop` aporta campos de color que el cristal refracta. En macOS 14 y 15 se mantienen las superficies con degradado y borde fino (`#available`).
 
 ## Widget de escritorio
 
@@ -50,7 +49,7 @@ Un solo vocabulario en `AppTheme`: `feedback` (snappy, 0,22 s) para hover y puls
 
 - Colores solo del sistema (`.blue`, `.indigo`, `.orange`, `.red`, `.purple`, `.green`, `.gray`) o semánticos; sin valores RGB propios. El degradado del disco es azul→índigo y pasa a naranja→rojo con poco espacio.
 - Tipografía SF estándar con estilos de texto del sistema; SF Rounded solo en las cifras grandes (espacio libre, estadísticas), como en Fitness.
-- Símbolos SF coherentes con los de las apps de Apple: `internaldrive`, `chart.pie.fill`, `clock.arrow.circlepath`, `sparkles`, `checkmark.seal.fill`, `lock.shield`; iconos de barra lateral en cuadrado redondeado de color como Ajustes del Sistema.
+- Símbolos SF coherentes con los de las apps de Apple: `internaldrive`, `chart.pie.fill`, `clock.arrow.circlepath`, `sparkles`, `checkmark.seal.fill`, `lock.shield`.
 - Fondo con un único resplandor del color de estado, sin mezclar tonos.
 
 Los widgets se adaptan a claro y oscuro: fondo `windowBackgroundColor` con un velo del color de estado, texto primario/secundario del sistema y color solo en el anillo, la barra y el veredicto. Con escritorio tintado, esos elementos se marcan `widgetAccentable` y el sistema los recolorea. Se usan los márgenes estándar de WidgetKit.
@@ -58,7 +57,7 @@ Los widgets se adaptan a claro y oscuro: fondo `windowBackgroundColor` con un ve
 ## Inspiración Apple Design Awards (2024-2026)
 
 - **Ajustes (⌘,)**: inicio de sesión, umbral de aviso (5-50 GB), háptica, sonido, insignia del Dock, extra de barra de menús y ocultos. Claves en `Prefs` (`Experience.swift`).
-- **Accesibilidad**: VoiceOver con frase única en el anillo, gráfica y progreso; acciones de VoiceOver en filas; Reducir transparencia y Aumentar contraste sustituyen el cristal por superficies opacas; Diferenciar sin color añade símbolos (aviso en la barra lateral, apps/carpetas en el mapa); filas enfocables con teclado (espacio = vista previa, Intro = Finder, ⌘Y en la revisión).
+- **Accesibilidad**: VoiceOver con frase única en el anillo, gráfica y progreso; acciones de VoiceOver en filas; Reducir transparencia y Aumentar contraste sustituyen el cristal por superficies opacas; Diferenciar sin color añade símbolos (apps/carpetas en el mapa); filas enfocables con teclado (espacio = vista previa, Intro = Finder, ⌘Y en la revisión).
 - **Interacción**: Quick Look, menú contextual (vista previa, Finder, copiar ruta, Terminal, ocultar de la lista), arrastrar al Finder, mapa de tamaños (pulsar una carpeta abre una hoja con su contenido, nivel a nivel y de solo lectura; la exploración dentro del propio mapa cerraba la app por un fallo de maquetación de AppKit y se sustituyó por la hoja), introducción de 3 pasos en el primer uso, «Revisar más tarde» con selección guardada (caduca a los 5 min) y tiempo restante estimado.
 - **Delight**: háptica y sonido «Glass» al terminar (desactivables), progreso en el icono del Dock, tono cálido en los textos.
 - **Visuales**: gráfica de tendencia con color según estado, umbral, selección con cursor y animación de dibujo; resumen «Tu mes» orientado al progreso.

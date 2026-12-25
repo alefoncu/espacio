@@ -110,7 +110,6 @@ swift test --scratch-path /tmp/storage-autopilot-v2
 ### Inconsistencias documentales detectadas
 - El `README.md` abre diciendo «Versión 0.7.0», pero incluye secciones 0.8.0 y 0.9.0, y el `Info.plist` instalado indica 0.8.0 (build 9). Conviene unificar la versión.
 - `CONCEPTO_DEL_PRODUCTO.md` y `docs/SPEC-AUDIT.md` describen el estado en 0.7.0; no reflejan aún los ejecutores de 0.8.0/0.9.0 (simuladores, Docker, nuevas cachés).
-- `docs/VISUAL-DESIGN.md` describe la estructura con barra lateral (NavigationSplitView), mientras el README y el concepto hablan de una sola pantalla sin pestañas; la UI actual combina Home con «Lo que más ocupa» e Historial.
 - `Policy.json` mantiene `safeCleaningRules: []` y `developmentStage: "shadow"`, de modo que las reglas de borrado de 0.8.0+ residen en código (`SmartCleaning`/`ReviewedCleaning`), no en la política declarativa.
 - `docs/VISUAL-DESIGN.md` indica que App Intents no estaba implementado; ya existe `Intents.swift` y `build-app.sh` genera sus metadatos.
 

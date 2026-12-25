@@ -93,6 +93,15 @@ enum FolderMeasure {
 struct SpaceTreemap: View {
     let items: [SpaceConsumer]
     @State private var browsing: URL?
+    @State private var hovered: URL?
+    @FocusState private var focused: URL?
+    private var detail: String {
+        guard let id = hovered ?? focused, let tile = tiles.first(where: { $0.url == id }) else {
+            return String(localized: "Pulsa una carpeta para ver qué hay dentro; las apps se muestran en el Finder.")
+        }
+        let share = Double(tile.bytes) / Double(max(1, tiles.reduce(0) { $0 + $1.bytes }))
+        return "\(tile.title) · \(bytesText(tile.bytes)) · \(share.formatted(.percent.precision(.fractionLength(0)))) · \((tile.url.path as NSString).abbreviatingWithTildeInPath)"
+    }
     @Environment(\.accessibilityDifferentiateWithoutColor) private var differentiate
     private var tiles: [TreemapTile] {
         items.prefix(8).map { TreemapTile(url: $0.url, title: distinctTitle($0, among: items), bytes: $0.bytes, isApplication: $0.isApplication, drillable: !$0.isApplication) }
@@ -131,6 +140,8 @@ struct SpaceTreemap: View {
                                 .contentShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
                         }
                         .buttonStyle(.plain)
+                        .focused($focused, equals: item.url)
+                        .onHover { inside in if inside { hovered = item.url } else if hovered == item.url { hovered = nil } }
                         .frame(width: max(0, r.width), height: max(0, r.height))
                         .offset(x: r.minX, y: r.minY)
                         .help("\(item.title) · \(bytesText(item.bytes))")
@@ -140,7 +151,7 @@ struct SpaceTreemap: View {
                     }
                 }
             }.frame(height: 220)
-            Text("Pulsa una carpeta para ver qué hay dentro; las apps se muestran en el Finder.").font(.caption).foregroundStyle(.secondary)
+            Text(detail).font(.caption).foregroundStyle(.secondary).lineLimit(1).truncationMode(.middle).monospacedDigit()
         }
         .sheet(item: $browsing) { url in
             FolderBrowserSheet(root: url) { browsing = nil }
@@ -230,6 +241,7 @@ struct ConsumersView: View {
     let blocked: ConsumersBlock?
     let grantAccess: () -> Void
     let rescan: () -> Void
+    let goToCleaning: () -> Void
     @Binding var tab: ConsumersTab
     @State private var hidden = HiddenItems.load()
     private var visibleConsumers: [SpaceConsumer] { consumers.filter { !hidden.contains($0.url.path) } }
@@ -256,12 +268,28 @@ struct ConsumersView: View {
                 .overlay(alignment: .leading) { Capsule().fill(Color.accentColor).frame(width: max(5, 110 * CGFloat(Double(bytes) / Double(max(1, largest)))), height: 5) }
                 .accessibilityHidden(true)
             Text(size).monospacedDigit().frame(width: 92, alignment: .trailing)
+            actionButton(url)
             Button { FileActions.reveal(url) } label: { Label("Mostrar en Finder", systemImage: "folder").labelStyle(.iconOnly) }
                 .buttonStyle(.borderless).foregroundStyle(.secondary).help("Mostrar en Finder")
         }.padding(.vertical, 2).rowHover()
             .help((url.path as NSString).abbreviatingWithTildeInPath)
-            .accessibilityElement(children: .combine)
+            .accessibilityElement(children: .contain)
             .fileRow(url, onHide: { hide(url) })
+    }
+    /// The one thing that can be done about a row; nothing here removes anything.
+    @ViewBuilder private func actionButton(_ url: URL) -> some View {
+        Group {
+            switch ConsumerAction.of(url, isApplication: url.pathExtension == "app") {
+            case .openApplication(let bundleID):
+                if let app = NSWorkspace.shared.urlForApplication(withBundleIdentifier: bundleID) {
+                    Button(String(localized: "Abrir \(FileManager.default.displayName(atPath: app.path).replacingOccurrences(of: ".app", with: ""))")) { NSWorkspace.shared.open(app) }
+                }
+            case .launch(let target): Button("Abrir") { NSWorkspace.shared.open(target) }
+            case .openTrash: Button("Abrir Papelera") { NSWorkspace.shared.open(url) }
+            case .goToCleaning: Button("Ir a Limpieza") { goToCleaning() }
+            case .none: EmptyView()
+            }
+        }.controlSize(.small).lineLimit(1).frame(width: 118, alignment: .trailing)
     }
     private func consumerRow(_ item: SpaceConsumer, largest: Int64) -> some View {
         row(title: distinctTitle(item, among: consumers), size: (item.complete ? "" : "≥ ") + bytesText(item.bytes), bytes: item.bytes, largest: largest, note: item.note,
@@ -366,6 +394,7 @@ struct FreeSpaceDay: Identifiable {
 struct HistoryView: View {
     let samples: [FreeSpaceSample]
     let cleanings: [CleaningLogEntry]
+    let growth: [GrowthFinding]
     @State private var days = 30
     @State private var selectedDate: Date?
     @State private var showAll = false
@@ -433,6 +462,16 @@ struct HistoryView: View {
             } header: { Text("GB libres") } footer: {
                 Text("Cada punto es la última lectura del día; la barra, el mínimo y el máximo. Los días sin la app abierta quedan en blanco. La línea naranja marca el aviso de \(Int(thresholdGB)) GB.")
                     .font(.footnote).foregroundStyle(.secondary).multilineTextAlignment(.leading).frame(maxWidth: .infinity, alignment: .leading)
+            }
+            Section {
+                ForEach(growth.prefix(5)) { item in
+                    LabeledContent(L(item.category.rawValue)) { Text("+" + fileBytes(item.growthBytes)).monospacedDigit() }
+                }
+                if growth.isEmpty { Text("Nada destacable entre los dos últimos análisis completos, o todavía no hay dos.").foregroundStyle(.secondary) }
+            } header: { Text("Qué ha crecido") } footer: {
+                if let days = growth.first?.days {
+                    Text("Comparado con el análisis de hace \(max(1, Int(days.rounded()))) días.").font(.footnote).foregroundStyle(.secondary).frame(maxWidth: .infinity, alignment: .leading)
+                }
             }
             Section("Limpiezas") {
                 ForEach(showAll ? listed : Array(listed.prefix(8))) { entry in
