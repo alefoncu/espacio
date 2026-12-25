@@ -183,9 +183,10 @@ struct SettingsView: View {
                 }))
                 Picker("Avisar cuando queden menos de", selection: $threshold) {
                     ForEach([5, 10, 20, 50], id: \.self) { Text("\($0) GB").tag($0) }
-                }
+                }.onChange(of: threshold) { _, _ in WidgetSuggestion.refresh(force: true) }
             } header: { Text("General") } footer: {
-                Text("Los avisos de poco espacio funcionan mientras la app está abierta o se abre al iniciar sesión. El widget de escritorio usa siempre 10 GB.")
+                Text("Los avisos de poco espacio funcionan mientras la app está abierta o se abre al iniciar sesión.")
+                    .multilineTextAlignment(.leading).frame(maxWidth: .infinity, alignment: .leading)
             }
             Section("Respuesta") {
                 Toggle("Háptica del trackpad", isOn: $haptics)
@@ -199,6 +200,7 @@ struct SettingsView: View {
                 Button("Ver la introducción otra vez") { onboardingDone = false }
             } header: { Text("Listas e introducción") } footer: {
                 Text("Ocultar un elemento solo lo quita de la lista; no toca ningún archivo.")
+                    .multilineTextAlignment(.leading).frame(maxWidth: .infinity, alignment: .leading)
             }
         }
         .formStyle(.grouped)
@@ -215,7 +217,7 @@ struct OnboardingSheet: View {
     @State private var step = 0
     private struct Page { let symbol: String; let color: Color; let title: LocalizedStringKey; let text: LocalizedStringKey }
     private let pages: [Page] = [
-        .init(symbol: "magnifyingglass.circle.fill", color: .blue, title: "Qué mira Espacio",
+        .init(symbol: "magnifyingglass", color: .blue, title: "Qué mira Espacio",
               text: "Busca primero los datos que las apps regeneran solas (cachés y restos) y después lo que más ocupa. Todo se analiza en tu Mac: no hay subidas ni telemetría."),
         .init(symbol: "lock.shield.fill", color: .green, title: "Qué no toca nunca sin ti",
               text: "Nada se elimina sin tu aprobación. Tus archivos personales solo se mueven a la Papelera si tú lo decides, y puedes deshacerlo con ⌘Z."),
@@ -227,7 +229,7 @@ struct OnboardingSheet: View {
         VStack(spacing: 18) {
             ZStack {
                 Circle().fill(page.color.gradient).frame(width: 76, height: 76)
-                Image(systemName: page.symbol).font(.system(size: 34, weight: .semibold)).foregroundStyle(.white)
+                Image(systemName: page.symbol).font(.system(size: 32, weight: .semibold)).foregroundStyle(.white)
             }.accessibilityHidden(true)
             Text(page.title).font(.title.weight(.semibold))
             Text(page.text).font(.body).foregroundStyle(.secondary).multilineTextAlignment(.center)
@@ -290,7 +292,7 @@ struct MenuBarLabel: View {
         if model.scanning {
             Label(min(1, model.progress).formatted(.percent.precision(.fractionLength(0))), systemImage: "sparkles")
         } else if let available = model.capacity?.available {
-            Label(ByteCountFormatter.string(fromByteCount: available, countStyle: .decimal), systemImage: "internaldrive")
+            Label(ByteCountFormatter.string(fromByteCount: available, countStyle: .decimal), systemImage: available < Prefs.thresholdBytes ? "exclamationmark.triangle.fill" : "internaldrive")
         } else {
             Label("Espacio", systemImage: "internaldrive")
         }
@@ -302,7 +304,7 @@ struct MenuBarLabel: View {
 /// Escribe un único número (lo que se podría liberar de datos que se regeneran) para el widget.
 /// Es una estimación de solo lectura; no contiene nombres de archivos ni se envía a ningún sitio.
 @MainActor enum WidgetSuggestion {
-    struct Payload: Codable { let updated: Date; let recoverableBytes: Int64 }
+    struct Payload: Codable { let updated: Date; let recoverableBytes: Int64; let thresholdBytes: Int64 }
     private static var lastRun = Date.distantPast
     static func refresh(force: Bool = false) {
         guard force || Date().timeIntervalSince(lastRun) > 1800 else { return }
@@ -314,7 +316,7 @@ struct MenuBarLabel: View {
             let folder = base.appendingPathComponent("Espacio", isDirectory: true)
             try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
             let encoder = JSONEncoder(); encoder.dateEncodingStrategy = .iso8601
-            if let data = try? encoder.encode(Payload(updated: Date(), recoverableBytes: safe)) {
+            if let data = try? encoder.encode(Payload(updated: Date(), recoverableBytes: safe, thresholdBytes: Prefs.thresholdBytes)) {
                 try? data.write(to: folder.appendingPathComponent("widget-suggestion.json"), options: .atomic)
             }
             await MainActor.run { WidgetCenter.shared.reloadAllTimelines() }

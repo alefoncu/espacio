@@ -1,5 +1,5 @@
-// Respiro: an open ring with a single breath of space. Usage: generate-icon.swift <out.png> <mac|ios|layer|bg> <light|dark|tinted>
-// mac = tile on the Apple grid with transparent margin; ios = opaque full-bleed square; layer = transparent mark only and bg = tile only, both for the Icon Composer file.
+// Respiro: an open ring with a single breath of space. Usage: generate-icon.swift <out.png> <mac|layer|bg> <light|dark|tinted>
+// mac = tile on the Apple grid with transparent margin; layer = transparent mark only and bg = tile only, both for the Icon Composer file.
 import AppKit
 func c(_ v: UInt32, _ a: CGFloat = 1) -> CGColor { CGColor(srgbRed: CGFloat((v>>16)&255)/255, green: CGFloat((v>>8)&255)/255, blue: CGFloat(v&255)/255, alpha: a) }
 let cs = CGColorSpace(name: CGColorSpace.sRGB)!
@@ -9,7 +9,7 @@ func lin(_ cg: CGContext, _ cols: [CGColor], _ from: CGPoint, _ to: CGPoint) {
 let out = CommandLine.arguments[1]
 let target = CommandLine.arguments[2]
 let style = CommandLine.arguments[3]
-let ios = target == "ios", layer = target == "layer", bgOnly = target == "bg"
+let layer = target == "layer", bgOnly = target == "bg"
 let dark = style == "dark", tinted = style == "tinted"
 
 struct Palette { let tile: [CGColor]; let glow: CGColor; let ring: [CGColor]; let dotShadow: CGColor; let ringShadow: CGColor; let base: CGColor }

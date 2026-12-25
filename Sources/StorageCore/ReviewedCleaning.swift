@@ -149,9 +149,15 @@ public struct ReviewedCleaningEngine: Sendable {
     }
     private func downloadableDocument(_ c: StorageCandidate) -> Bool {
         PathPolicy.contains(home.appendingPathComponent("Downloads"), c.url) &&
-        !c.isHidden && !c.name.hasPrefix("~$") &&
+        !c.isHidden && !c.name.hasPrefix("~$") && !Self.looksLikeCredentials(c.name) &&
         [.keep, .askUser].contains(c.recommendedAction) &&
         ["pdf", "doc", "docx", "xls", "xlsx", "ppt", "pptx", "zip", "7z", "rar", "txt", "csv", "rtf"].contains(c.fileExtension.lowercased())
+    }
+    /// Recovery codes, keys and passwords: losing one can lock a person out, so they are never suggested.
+    static func looksLikeCredentials(_ name: String) -> Bool {
+        let folded = name.folding(options: [.caseInsensitive, .diacriticInsensitive], locale: nil)
+        return ["recovery", "recuperacion", "backup-code", "backup_code", "backupcode", "password", "contrasena", "credential", "secret", "private-key", "private_key", "2fa"]
+            .contains { folded.contains($0) }
     }
     public func prepareTrashReview(reviewID: UUID) async throws -> CleaningReview? {
         let entries = try await OperationJournal(store: store).records()

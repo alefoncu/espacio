@@ -94,7 +94,7 @@ public struct LargestConsumersEngine: Sendable {
 
     static func note(_ url: URL, kind: String, lastUsed: Date? = nil) -> String {
         if kind == "application" {
-            guard let lastUsed else { return "Aplicación instalada. Spotlight no tiene registro de cuándo la abriste por última vez." }
+            guard let lastUsed else { return "" }
             let months = Calendar.current.dateComponents([.month], from: lastUsed, to: Date()).month ?? 0
             let when = months >= 3 ? "No la abres desde hace \(months) meses." : "Abierta recientemente."
             return when + (months >= 3 ? " Si ya no la usas, desinstálala arrastrándola a la Papelera." : "")

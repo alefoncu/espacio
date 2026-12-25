@@ -7,13 +7,9 @@ import WidgetKit
 
 enum StorageSheet: Identifiable {
     case assessment(StorageAssessment)
-    case cleaning(CleaningReview)
-    case cleaned(CleaningExecutionResult)
     var id: String {
         switch self {
         case .assessment(let assessment): "assessment:" + assessment.id.uuidString
-        case .cleaning(let review): "cleaning:" + review.id.uuidString
-        case .cleaned: "cleaned"
         }
     }
 }
@@ -29,17 +25,15 @@ enum StorageSheet: Identifiable {
     var accessReady = false
     var checkingAccess = false
     var reviews: [CleaningReview] = []
-    var currentReview: CleaningReview?
+    /// What the user has ticked in the results. Survives refreshes of the list.
+    var picked: Set<UUID> = []
+    /// Second, explicit step for what was just moved to the Trash.
+    var trashReview: CleaningReview?
+    var notice: String?
+    var confirmingIrreversible = false
     var assessment: StorageAssessment?
     var presentedAssessment: StorageAssessment?
-    private var assessmentPending = false
-    var activeSheet: StorageSheet? {
-        if let presentedAssessment { return .assessment(presentedAssessment) }
-        if let currentReview { return .cleaning(currentReview) }
-        if showCleaned, let cleaningResult { return .cleaned(cleaningResult) }
-        return nil
-    }
-    var showCleaned = false
+    var activeSheet: StorageSheet? { presentedAssessment.map { .assessment($0) } }
     var showConsumers = false
     var consumers: [SpaceConsumer] = []
     var loadingConsumers = false
@@ -86,7 +80,12 @@ enum StorageSheet: Identifiable {
     var executionTotal = 0
     var failed = false
     var stopped = false
-    private var executionBlocked = true
+    private(set) var executionBlocked = true
+    #if DEBUG
+    private var previewing = UserDefaults.standard.string(forKey: "PreviewState") != nil
+    #else
+    private let previewing = false
+    #endif
     var task: Task<Void, Never>?
     var needsAccess: Bool { !accessReady }
     let changes = FileSystemChangeTracker()
@@ -97,7 +96,7 @@ enum StorageSheet: Identifiable {
     private var setupStarted = false
     private var scanGeneration = UUID()
     func refresh() {
-        guard !checkingAccess else { return }
+        guard !checkingAccess, !previewing else { return }
         checkingAccess = true
         Task { [weak self] in
             let snapshot = await Task.detached(priority: .utility) { AccessCapabilityEngine().snapshot() }.value
@@ -106,7 +105,7 @@ enum StorageSheet: Identifiable {
             let accessWasReady = self.accessReady
             if accessWasReady && !snapshot.canStartCompleteAnalysis {
                 self.cancel(); self.report = nil; self.result = nil
-                self.reviews = []; self.currentReview = nil; self.pendingReviews = []; self.presentedAssessment = nil; self.assessment = nil; self.assessmentPending = false
+                self.clearResults(); self.cleaningResult = nil; self.presentedAssessment = nil; self.assessment = nil
                 self.message = "El acceso ha cambiado. Necesito verificarlo de nuevo."
             }
             self.capabilities = snapshot.capabilities
@@ -133,7 +132,27 @@ enum StorageSheet: Identifiable {
             self?.cleaningLog = c
         }
     }
+    #if DEBUG
+    /// `-PreviewState results|done|working|nothing` shows a screen with invented data; nothing can be executed.
+    private func startPreview() -> Bool {
+        guard let state = UserDefaults.standard.string(forKey: "PreviewState") else { return false }
+        accessReady = true
+        capacity = PreviewFixtures.capacity(free: 15_300_000_000)
+        switch state {
+        case "results": reviews = PreviewFixtures.reviews(); picked = Self.preselection(reviews); report = ScanReport()
+        case "confirm": reviews = PreviewFixtures.reviews(); picked = Set(resultItems.map(\.id)); report = ScanReport(); confirmingIrreversible = true
+        case "done": cleaningResult = PreviewFixtures.result(); report = ScanReport(); capacity = PreviewFixtures.capacity(free: 16_390_000_000)
+        case "working": scanning = true; progress = 0.42; examined = 122_500; message = "Explorando carpetas…"
+        case "nothing": report = ScanReport(); report?.truncated = true; report?.truncationReason = .memoryPressure
+        default: break
+        }
+        return true
+    }
+    #endif
     func start() {
+        #if DEBUG
+        if startPreview() { return }
+        #endif
         refresh()
         loadLog()
         guard !setupStarted else { return }
@@ -145,7 +164,8 @@ enum StorageSheet: Identifiable {
         workspaceObservers.append(center.addObserver(forName: NSWorkspace.willSleepNotification, object: nil, queue: .main) { [weak self] _ in
             Task { @MainActor in
                 guard let self else { return }
-                self.resumeAfterWake = self.scanning && !self.executing; self.reviews = []; self.currentReview = nil; self.pendingReviews = []; self.cancel()
+                self.resumeAfterWake = self.scanning && !self.executing
+                if self.scanning { self.clearResults(); self.cancel() }
                 self.changes.invalidate(reason: "Suspensión del Mac; revalidar después de despertar.")
             }
         })
@@ -180,9 +200,10 @@ enum StorageSheet: Identifiable {
         }
     }
     func scan() {
+        guard !previewing else { return }
         guard !scanning, accessReady else { refresh(); return }
         progress = 0; analysisPhase = .access; currentDirectory = nil; failed = false; stopped = false
-        scanning = true; assessment = nil; presentedAssessment = nil; assessmentPending = false; report = nil; result = nil; cleaningResult = nil; showCleaned = false; reviews = []; currentReview = nil; pendingReviews = []; reviewSelections = [:]; examined = 0; message = "Entendiendo tu Mac…"
+        scanning = true; assessment = nil; presentedAssessment = nil; report = nil; result = nil; cleaningResult = nil; clearResults(); examined = 0; message = "Entendiendo tu Mac…"
         let running = Set(NSWorkspace.shared.runningApplications.compactMap(\.bundleIdentifier))
         let eventID = changes.snapshot().latestEventID
         let generation = UUID(); scanGeneration = generation
@@ -243,126 +264,198 @@ enum StorageSheet: Identifiable {
             do {
                 let (analysis, observed, proposed, measured, access) = try await withTaskCancellationHandler { try await worker.value } onCancel: { worker.cancel() }
                 result = analysis; report = observed; capacity = measured
-                assessment = analysis?.assessment; assessmentPending = assessment != nil
+                assessment = analysis?.assessment
                 capabilities = access.capabilities
                 if analysis != nil && observed.isComplete { changes.markScanCompleted(startedEventID: eventID) }
                 else { changes.invalidate(reason: "Análisis dirigido; no acredita un análisis completo del disco.") }
                 // Always offer verified cleaning: the user asked for space, not for a target.
                 reviews = executionBlocked ? [] : proposed
-                message = reviews.isEmpty ? "Análisis terminado. No hay acciones suficientemente verificadas para ejecutar ahora." : "He preparado \(reviews.count) decisiones agrupadas."
-                if observed.truncated {
-                    message = "Análisis parcial: " + (observed.truncationReason ?? .other).explanation + ". " + (reviews.isEmpty ? "Puedes repetirlo cuando el Mac tenga recursos disponibles." : "He preparado \(reviews.count) decisiones verificadas con lo analizado.")
-                }
+                picked = Self.preselection(reviews)
+                if executionBlocked { } // keeps the recovery message visible
+                else { message = reviews.isEmpty ? String(localized: "He terminado de mirar. No hay nada que se pueda quitar con garantías.") : "" }
             } catch is CancellationError { stopped = true; message = "Análisis detenido. Tus archivos se han conservado." }
             catch { failed = true; message = "No puedo completar el análisis con seguridad. Tus archivos se han conservado."; refresh() }
             spotlight.stop(); scanning = false; task = nil
-            presentNextReview()
         }
     }
-    /// Decisiones aplazadas con «Revisar más tarde», con su selección guardada.
-    var pendingReviews: [CleaningReview] = []
-    var reviewSelections: [UUID: Set<UUID>] = [:]
-    func deferCurrentReview(selection: Set<UUID>) {
-        guard let review = currentReview else { return }
-        reviewSelections[review.id] = selection
-        pendingReviews.append(review)
-        currentReview = nil
-        presentNextReview()
+    // MARK: Results
+
+    var homeState: HomeState {
+        if needsAccess { return .access }
+        if scanning { return .working }
+        if cleaningResult != nil { return .done }
+        if failed { return .failed }
+        if !reviews.isEmpty { return .results }
+        if stopped { return .stopped }
+        return report != nil ? .nothing : .idle
     }
-    func reopenPendingReview() {
-        guard !scanning, currentReview == nil, presentedAssessment == nil, !pendingReviews.isEmpty else { return }
-        // Una revisión se valida contra el estado del disco durante 5 minutos; pasado ese tiempo hay que analizar de nuevo.
-        if Date().timeIntervalSince(pendingReviews[0].created) >= 300 {
-            pendingReviews = []; reviewSelections = [:]
-            message = String(localized: "Las decisiones aplazadas han caducado para garantizar que siguen siendo válidas. Analiza de nuevo.")
-            return
-        }
-        currentReview = pendingReviews.removeFirst()
-    }
-    func presentNextReview() {
-        guard !scanning, accessReady, currentReview == nil, presentedAssessment == nil else { return }
-        // Cleaning comes first; the read-only assessment follows once the decisions are made.
-        if !executionBlocked, !reviews.isEmpty { currentReview = reviews.removeFirst(); return }
-        if assessmentPending, let assessment {
-            assessmentPending = false; presentedAssessment = assessment
+    var resultItems: [ResultItem] { reviews.flatMap { review in review.candidates.map { ResultItem(candidate: $0, kind: review.kind) } } }
+    var pickedIrreversibleBytes: Int64 { resultItems.filter { $0.irreversible && picked.contains($0.id) }.reduce(0) { $0 + $1.bytes } }
+    /// A review is only executable for five minutes after it was checked against the disk.
+    var validUntil: Date? { reviews.map(\.created).min().map { $0.addingTimeInterval(300) } }
+    nonisolated static func preselects(_ candidate: StorageCandidate, kind: ReviewedCleaningKind) -> Bool {
+        switch kind {
+        case .regenerable: candidate.evidence.contains("PRESELECTED") && candidate.recoverability != .irreversible
+        case .npmCache: true
+        default: false
         }
     }
-    func closeAssessment() { presentedAssessment = nil; presentNextReview() }
-    func rescanAssessment() { presentedAssessment = nil; reviews = []; currentReview = nil; scan() }
-    func keepCurrentReview() { currentReview = nil; presentNextReview() }
-    func approveCurrentReview(selectedIDs: Set<UUID>) {
-        guard let original = currentReview, !scanning, !executionBlocked, accessReady else { return }
-        if Date().timeIntervalSince(original.created) >= 300 {
-            currentReview = nil; reviews = []; scan(); return
-        }
-        guard let review = try? original.selecting(selectedIDs) else { return }
-        currentReview = nil; progress = 0; executionTotal = review.candidates.count; failed = false; stopped = false; scanning = true; executing = true; examined = 0; message = "Revalidando y optimizando…"
-        // The user approved this exact batch; complete it instead of stopping at the plan target.
-        let target = Int64.max
+    static func preselection(_ reviews: [CleaningReview]) -> Set<UUID> {
+        Set(reviews.flatMap { review in review.candidates.filter { preselects($0, kind: review.kind) }.map(\.id) })
+    }
+    private func clearResults() {
+        reviews = []; picked = []; trashReview = nil; notice = nil; confirmingIrreversible = false
+    }
+    func discardResults() { clearResults(); report = nil; assessment = nil; message = String(localized: "No se ha borrado nada.") }
+    func finishDone() { clearResults(); cleaningResult = nil; report = nil; assessment = nil; message = ""; failed = false }
+    func reviewRemaining() { cleaningResult = nil; message = ""; if let validUntil, Date() >= validUntil { refreshReviews() } }
+    func showAssessment() { presentedAssessment = assessment }
+    func closeAssessment() { presentedAssessment = nil }
+    func rescanAssessment() { presentedAssessment = nil; scan() }
+
+    func requestLiberate() {
+        guard !scanning, !executionBlocked, accessReady, !picked.isEmpty else { return }
+        if let validUntil, Date() >= validUntil.addingTimeInterval(-5) { refreshReviews(); return }
+        if pickedIrreversibleBytes > 0 { confirmingIrreversible = true } else { liberate() }
+    }
+    /// Checks the list against the disk again (no full analysis) and keeps what was ticked, by path.
+    func refreshReviews() {
+        guard !scanning, !previewing, accessReady, let report else { scan(); return }
+        let chosen = Set(resultItems.filter { picked.contains($0.id) }.map(\.candidate.url.path))
+        let known = Set(resultItems.map(\.candidate.url.path))
+        scanning = true; progress = 0; examined = 0; stopped = false; message = String(localized: "Comprobando de nuevo la lista…")
         task = Task { [self] in
             let worker = Task.detached(priority: .userInitiated) {
-                let engine = ReviewedCleaningEngine()
-                var outcome = try await engine.executeApproved(review, targetFreeBytes: target) { completed, total in
-                    Task { @MainActor [self] in
-                        guard self.executing else { return }
-                        self.progress = Double(completed) / Double(max(1, total)); self.executionTotal = total
-                        self.examined = completed; self.message = "Optimizando: \(completed) de \(total) elementos"
-                    }
-                }
-                var followup: CleaningReview?
-                if review.movesToTrash && !outcome.requiresRecovery && !Task.isCancelled {
-                    do { followup = try await engine.prepareTrashReview(reviewID: review.id) }
-                    catch {
-                        outcome.requiresRecovery = true
-                        outcome.notes.append("Los archivos movidos siguen en la Papelera; no se ha podido preparar su revisión definitiva. La ejecución se bloquea hasta verificar el diario.")
-                    }
-                }
-                return (outcome, followup)
+                let smart = SmartCleaningEngine().review()
+                let coversNpm = smart?.candidates.contains { $0.url.lastPathComponent == "_cacache" } == true
+                return [smart].compactMap { $0 } + ReviewedCleaningEngine().discoverReviews(report).filter { !(coversNpm && $0.kind == .npmCache) }
             }
-            do {
-                let (outcome, followup) = try await withTaskCancellationHandler { try await worker.value } onCancel: { worker.cancel() }
-                if let followup { reviews.insert(followup, at: 0) }
-                if let previous = cleaningResult {
-                    var combined = outcome
-                    combined.completed += previous.completed; combined.deferred += previous.deferred
-                    combined.notes = previous.notes + outcome.notes; combined.cleaned = previous.cleaned + outcome.cleaned
-                    combined.requiresRecovery = previous.requiresRecovery || outcome.requiresRecovery
-                    combined.measurement = RecoveryMeasurement(expectedRecoveredBytes: nil, beforeFreeBytes: previous.measurement.beforeFreeBytes, afterFreeBytes: outcome.measurement.afterFreeBytes, movedToTrashBytes: SafeArithmetic.add(previous.measurement.movedToTrashBytes, outcome.measurement.movedToTrashBytes))
-                    cleaningResult = combined
-                } else { cleaningResult = outcome }
-                progress = 1
-                if outcome.requiresRecovery { failed = true; executionBlocked = true; reviews = [] }
-                message = "\(outcome.completed) operaciones completadas · \(outcome.deferred) aplazadas."
-                if !outcome.notes.isEmpty { message += " " + outcome.notes.joined(separator: " ") }
-                if Task.isCancelled { reviews = [] }
-            } catch {
-                failed = true; reviews = []; message = "La ejecución se ha detenido. Comprueba el diario antes de volver a intentarlo: \(error.localizedDescription)"
-                executionBlocked = (error as? CleaningExecutionError) == .journalUnavailable || (error as? CleaningExecutionError) == .retainedInQuarantine
+            let fresh = await withTaskCancellationHandler { await worker.value } onCancel: { worker.cancel() }
+            scanning = false; task = nil
+            guard !Task.isCancelled else { message = String(localized: "No se ha borrado nada."); clearResults(); stopped = true; return }
+            reviews = fresh
+            picked = Set(resultItems.filter { item in
+                let path = item.candidate.url.path
+                // Irreversible items must be ticked again by hand after any refresh.
+                return !item.irreversible && (chosen.contains(path) || (!known.contains(path) && Self.preselects(item.candidate, kind: item.kind)))
+            }.map(\.id))
+            message = reviews.isEmpty ? String(localized: "La lista ha cambiado y ya no queda nada que quitar.") : ""
+            notice = String(localized: "He comprobado la lista otra vez. Revísala y confirma.")
+        }
+    }
+    /// Runs exactly what is ticked, one verified batch at a time.
+    func liberate() {
+        confirmingIrreversible = false
+        guard !previewing, !scanning, !executionBlocked, accessReady, !picked.isEmpty else { return }
+        var batches: [CleaningReview] = [], remaining: [CleaningReview] = []
+        for review in reviews {
+            let ids = Set(review.candidates.map(\.id))
+            if let chosen = try? review.selecting(ids.intersection(picked)) { batches.append(chosen) }
+            if let rest = try? review.selecting(ids.subtracting(picked)) { remaining.append(rest) }
+        }
+        run(batches, keeping: remaining)
+    }
+    func emptyReviewedTrash() {
+        guard !previewing, !scanning, !executionBlocked, accessReady, let review = trashReview else { return }
+        if Date().timeIntervalSince(review.created) < 295 { run([review], keeping: reviews); return }
+        Task { [self] in
+            if let fresh = try? await ReviewedCleaningEngine().prepareTrashReview(reviewID: trashSource ?? review.id) {
+                run([fresh], keeping: reviews)
+            } else {
+                trashReview = nil; message = String(localized: "Esos archivos ya no están como los dejé; revísalos en la Papelera.")
+                cleaningResult?.deferred += 1
             }
+        }
+    }
+    /// The approved review that moved files to the Trash, needed to prepare the permanent removal again.
+    private var trashSource: UUID?
+    private func run(_ batches: [CleaningReview], keeping remaining: [CleaningReview]) {
+        let total = batches.reduce(0) { $0 + $1.candidates.count }
+        guard total > 0 else { return }
+        let emptyingTrash = batches.contains { $0.kind == .reviewedTrash }
+        progress = 0; executionTotal = total; failed = false; stopped = false; notice = nil; scanning = true; executing = true; examined = 0
+        message = String(localized: "Comprobando cada elemento antes de tocarlo…")
+        task = Task { [self] in
+            var combined = emptyingTrash ? cleaningResult : nil
+            var followup: CleaningReview?
+            var unfinished: [CleaningReview] = []
+            var done = 0
+            for (index, review) in batches.enumerated() {
+                if Task.isCancelled || failed { unfinished.append(contentsOf: batches[index...]); break }
+                // The approval is only good while the check is fresh; anything older goes back to the list.
+                if Date().timeIntervalSince(review.created) >= 298 { unfinished.append(review); continue }
+                let offset = done
+                let worker = Task.detached(priority: .userInitiated) {
+                    let engine = ReviewedCleaningEngine()
+                    var outcome = try await engine.executeApproved(review, targetFreeBytes: Int64.max) { completed, _ in
+                        Task { @MainActor [self] in
+                            guard self.executing else { return }
+                            self.examined = offset + completed
+                            self.progress = Double(offset + completed) / Double(max(1, total))
+                            self.message = String(localized: "Limpiando: \(offset + completed) de \(total)")
+                        }
+                    }
+                    var next: CleaningReview?
+                    if review.movesToTrash && !outcome.requiresRecovery && !Task.isCancelled {
+                        do { next = try await engine.prepareTrashReview(reviewID: review.id) }
+                        catch {
+                            outcome.requiresRecovery = true
+                            outcome.notes.append("Los archivos movidos siguen en la Papelera; no se ha podido preparar su revisión definitiva. La ejecución se bloquea hasta verificar el diario.")
+                        }
+                    }
+                    return (outcome, next)
+                }
+                do {
+                    let (outcome, next) = try await withTaskCancellationHandler { try await worker.value } onCancel: { worker.cancel() }
+                    if let next { followup = next; trashSource = review.id }
+                    combined = Self.merge(combined, outcome)
+                    if outcome.requiresRecovery { failed = true; executionBlocked = true }
+                } catch {
+                    failed = true
+                    message = "La ejecución se ha detenido. Comprueba el diario antes de volver a intentarlo: \(error.localizedDescription)"
+                    executionBlocked = (error as? CleaningExecutionError) == .journalUnavailable || (error as? CleaningExecutionError) == .retainedInQuarantine
+                }
+                done += review.candidates.count
+            }
+            progress = 1
             capacity = try? await Task.detached(priority: .utility) { try StorageTopologyEngine().capacity() }.value
+            cleaningResult = combined
+            trashReview = followup
+            reviews = failed ? [] : remaining + unfinished
+            picked = Set(unfinished.flatMap { $0.candidates.filter { $0.recoverability != .irreversible }.map(\.id) })
+            if let combined, !failed { message = combined.deferred > 0 ? String(localized: "\(combined.deferred) elementos se han conservado. ") + (combined.notes.first ?? "") : "" }
+            if !unfinished.isEmpty && !failed { notice = String(localized: "Parte de la lista no se ha tocado: revísala y vuelve a confirmar.") }
             WidgetCenter.shared.reloadAllTimelines()
             WidgetSuggestion.refresh(force: true)
             scanning = false; executing = false; task = nil
-            presentNextReview()
         }
+    }
+    private static func merge(_ previous: CleaningExecutionResult?, _ outcome: CleaningExecutionResult) -> CleaningExecutionResult {
+        guard let previous else { return outcome }
+        var combined = outcome
+        combined.completed += previous.completed; combined.deferred += previous.deferred
+        combined.notes = previous.notes + outcome.notes; combined.cleaned = previous.cleaned + outcome.cleaned
+        combined.requiresRecovery = previous.requiresRecovery || outcome.requiresRecovery
+        combined.measurement = RecoveryMeasurement(expectedRecoveredBytes: nil, beforeFreeBytes: previous.measurement.beforeFreeBytes, afterFreeBytes: outcome.measurement.afterFreeBytes, movedToTrashBytes: SafeArithmetic.add(previous.measurement.movedToTrashBytes, outcome.measurement.movedToTrashBytes))
+        return combined
     }
     func cancel() { if scanning { stopped = true }; task?.cancel(); spotlight.stop() }
     func undoTrash() {
-        guard !scanning, currentReview == nil else { return }
+        guard !previewing, !scanning else { return }
         scanning = true; progress = 0; message = "Restaurando archivos…"
         task = Task {
             do {
                 let count = try await ReviewedCleaningEngine().undoLastTrashReview()
                 message = count > 0 ? "\(count) archivos restaurados a Descargas." : "No hay un lote recuperable registrado."
             } catch { message = "No se ha sobrescrito ningún archivo. No puedo completar la recuperación: \(error.localizedDescription)" }
-            cleaningResult = nil; scanning = false; task = nil; refresh()
+            cleaningResult = nil; trashReview = nil; scanning = false; task = nil; refresh()
         }
     }
     func primaryAction() {
         if scanning { cancel() }
         else if needsAccess { permissions() }
-        else if let assessment { presentedAssessment = assessment }
-        else if report != nil { scan() }
+        else if homeState == .results { requestLiberate() }
+        else if homeState == .done { finishDone() }
         else { scan() }
     }
     func shutdown() {
@@ -409,29 +502,6 @@ struct HomeView: View {
     private func bytes(_ value: Int64) -> String { ByteCountFormatter.string(fromByteCount: value, countStyle: .decimal) }
     // A sheet wider than its window is clipped on macOS; follow the window instead.
     private func sheetWidth(ideal: CGFloat) -> CGFloat { max(300, min(ideal, windowSize.width - 24)) }
-    private var complete: Bool { model.report != nil && !model.scanning && model.currentReview == nil && model.presentedAssessment == nil }
-    private var headline: String {
-        if model.scanning { return model.executing ? String(localized: "Limpiando") : String(localized: "Analizando tu Mac") }
-        if model.needsAccess { return String(localized: "Se necesita Acceso total al disco") }
-        if model.failed { return String(localized: "Proceso interrumpido") }
-        if model.stopped { return String(localized: "Proceso detenido") }
-        if complete {
-            if let cleaning = model.cleaningResult {
-                let freed = bytes(cleaning.measurement.actualFreedBytes)
-                return cleaning.measurement.actualFreedBytes > 0 ? String(localized: "Tu Mac respira: \(freed) de espacio libre ganado") : String(localized: "\(freed) de espacio libre ganado")
-            }
-            return String(localized: "Análisis terminado")
-        }
-        return String(localized: "Listo cuando quieras")
-    }
-    private var actionTitle: String {
-        if model.scanning { return String(localized: "Detener") }
-        if model.needsAccess { return String(localized: "Abrir Ajustes…") }
-        if model.failed { return String(localized: "Reintentar") }
-        if model.stopped { return String(localized: "Continuar") }
-        if complete { return model.assessment != nil ? String(localized: "Ver análisis…") : String(localized: "Analizar de nuevo") }
-        return String(localized: "Analizar y limpiar")
-    }
     /// Tiempo restante estimado a partir del avance; solo cuando hay datos suficientes.
     private var remainingText: String? {
         guard model.scanning, let start = operationStart, model.progress > 0.08, model.progress < 0.98 else { return nil }
@@ -451,149 +521,14 @@ struct HomeView: View {
     private func updateDock() {
         DockStatus.update(scanning: model.scanning, progress: model.progress, available: model.capacity?.available)
     }
-    private var subtitle: String {
-        if model.scanning {
-            if !model.executing, let directory = model.currentDirectory { return ScanLocationName.name(for: directory) }
-            return model.message
-        }
-        if model.needsAccess { return model.message.isEmpty ? "Activa Espacio en Ajustes del Sistema › Privacidad y seguridad › Acceso total al disco." : model.message }
-        if model.failed || model.stopped { return model.message }
-        if complete {
-            if let cleaning = model.cleaningResult, cleaning.completed == 0, cleaning.deferred == 0, let note = cleaning.notes.first { return note }
-            if let cleaning = model.cleaningResult, cleaning.deferred > 0 {
-                return "\(cleaning.deferred) elementos aplazados. " + (cleaning.notes.first ?? "Se han conservado por seguridad.")
-            }
-            if let cleaning = model.cleaningResult, cleaning.measurement.movedToTrashBytes > 0 {
-                return "\(bytes(cleaning.measurement.movedToTrashBytes)) en la Papelera."
-            }
-            return model.report?.truncated == true ? "Análisis parcial: " + (model.report?.truncationReason ?? .other).explanation + "." : model.message
-        }
-        return model.message.isEmpty ? String(localized: "Busca datos que se regeneran solos y archivos que puedes revisar.") : model.message
-    }
     private var progressDetail: String {
         model.executing ? "\(model.examined.formatted()) de \(model.executionTotal.formatted()) elementos" : "\(model.examined.formatted()) elementos revisados"
-    }
-    private var symbol: (name: String, color: Color) {
-        if model.needsAccess { return ("lock.fill", .orange) }
-        if model.failed { return ("exclamationmark.triangle.fill", .orange) }
-        if model.stopped { return ("pause.fill", .gray) }
-        if model.executing { return ("sparkles", .accentColor) }
-        if complete { return ("checkmark", .green) }
-        if !model.scanning { return ("sparkles", .accentColor) }
-        switch model.analysisPhase {
-        case .access: return ("lock.shield", .accentColor)
-        case .topology: return ("internaldrive", .accentColor)
-        case .applications: return ("app.dashed", .accentColor)
-        case .filesystem: return ("folder", .accentColor)
-        case .duplicates: return ("doc.on.doc", .accentColor)
-        case .cloud: return ("icloud", .accentColor)
-        case .history: return ("chart.line.uptrend.xyaxis", .accentColor)
-        case .planning: return ("list.bullet.clipboard", .accentColor)
-        case .validation: return ("checkmark.shield", .accentColor)
-        case .finished: return ("checkmark", .green)
-        }
-    }
-    private var status: String {
-        if model.scanning { return model.executing ? String(localized: "Limpiando…") : String(localized: "Analizando…") }
-        if model.needsAccess { return String(localized: "Sin acceso") }
-        if model.failed { return String(localized: "Interrumpido") }
-        if model.stopped { return String(localized: "En pausa") }
-        return complete ? String(localized: "Completado") : String(localized: "Listo")
-    }
-    private var cleaningCard: some View {
-        VStack(alignment: .leading, spacing: 16) {
-            HStack(alignment: .center, spacing: 16) {
-                ZStack {
-                    Circle().fill(symbol.color.gradient)
-                        .shadow(color: symbol.color.opacity(0.4), radius: 8, y: 3)
-                    Image(systemName: symbol.name).font(.system(size: 24, weight: .semibold)).foregroundStyle(.white)
-                        .contentTransition(.symbolEffect(.replace))
-                        .symbolEffect(.pulse, isActive: model.scanning && !reduceMotion)
-                        .symbolEffect(.bounce, value: complete)
-                }.frame(width: 56, height: 56)
-                .overlay { SparkleBurst(trigger: complete && model.cleaningResult != nil) }
-                .accessibilityHidden(true)
-                VStack(alignment: .leading, spacing: 3) {
-                    Text(headline).font(.title2.weight(.semibold))
-                        .contentTransition(.numericText())
-                    Text(subtitle).font(.callout).foregroundStyle(.secondary).lineLimit(3)
-                        .fixedSize(horizontal: false, vertical: true)
-                        .transaction { $0.animation = nil }
-                }
-                Spacer(minLength: 12)
-                if model.scanning {
-                    Button(actionTitle) { model.primaryAction() }
-                        .secondaryButton()
-                        .buttonBorderShape(.capsule).controlSize(.large).keyboardShortcut(.cancelAction)
-                        .hoverLift(1.04)
-                        .help("Detener el proceso conservando los archivos pendientes")
-                } else {
-                    Button(actionTitle) { model.primaryAction() }
-                        .prominentButton().buttonBorderShape(.capsule).controlSize(.large)
-                        .keyboardShortcut(.defaultAction).disabled(model.checkingAccess)
-                        .hoverLift(1.04, glow: symbol.color)
-                        .help("Analizar el disco y revisar las acciones de limpieza")
-                }
-            }
-            if model.scanning {
-                VStack(alignment: .leading, spacing: 6) {
-                    if model.progress > 0 { ProgressView(value: min(1, model.progress)).tint(symbol.color).animation(.smooth, value: model.progress)
-                        .accessibilityLabel(Text(model.executing ? "Limpiando" : "Analizando tu Mac"))
-                        .accessibilityValue(Text(min(1, model.progress).formatted(.percent.precision(.fractionLength(0))))) }
-                    else { ProgressView().progressViewStyle(.linear).tint(symbol.color) }
-                    HStack {
-                        Text(progressDetail)
-                        if let remainingText { Text("· " + remainingText) }
-                        Spacer()
-                        if model.progress > 0 { Text(min(1, model.progress).formatted(.percent.precision(.fractionLength(0)))) }
-                    }.font(.caption).foregroundStyle(.secondary).monospacedDigit()
-                }
-            }
-        }
-        .padding(20)
-        .widget(tint: symbol.color)
-    }
-    private var overview: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 18) {
-                StorageMeter(available: model.capacity?.available, total: model.capacity?.total).appear(0)
-                cleaningCard.appear(0.08)
-                if !model.pendingReviews.isEmpty && !model.scanning {
-                    ShortcutTile(symbol: "tray.full.fill", color: .teal, title: String(localized: "Decisiones pendientes"),
-                                 subtitle: String(localized: "\(model.pendingReviews.count) por revisar; tu selección se ha guardado")) { model.reopenPendingReview() }
-                }
-                Text("Herramientas").font(.title3.weight(.semibold)).padding(.top, 8).appear(0.14)
-                LazyVGrid(columns: [GridItem(.adaptive(minimum: 200), spacing: 14)], spacing: 14) {
-                    ShortcutTile(symbol: "chart.pie.fill", color: .purple, title: "Lo que más ocupa", subtitle: "Carpetas, apps y archivos grandes") { selection = .consumers }.appear(0.18)
-                    ShortcutTile(symbol: "clock.arrow.circlepath", color: .orange, title: "Historial", subtitle: "Evolución del espacio libre y limpiezas") { selection = .history }.appear(0.24)
-                    if model.cleaningResult != nil && !model.scanning {
-                        ShortcutTile(symbol: "checkmark.seal.fill", color: .green, title: "Qué se ha limpiado", subtitle: "Detalle de la última limpieza") { model.showCleaned = true }
-                    }
-                }
-                if !model.cleaningLog.isEmpty {
-                    Text("Actividad").font(.title3.weight(.semibold)).padding(.top, 6)
-                    LazyVGrid(columns: [GridItem(.adaptive(minimum: 200), spacing: 14)], spacing: 14) {
-                        StatTile(title: "Espacio recuperado", value: bytes(model.cleaningLog.reduce(0) { $0 + max(0, $1.measuredBytes) }),
-                                 note: model.cleaningLog.count == 1 ? String(localized: "en 1 limpieza") : String(localized: "en \(model.cleaningLog.count) limpiezas"), color: .green, symbol: "arrow.down.circle.fill")
-                        if let last = model.cleaningLog.last {
-                            StatTile(title: "Última limpieza", value: "+" + bytes(last.measuredBytes),
-                                     note: last.date.formatted(.relative(presentation: .named)), color: .accentColor, symbol: "clock.arrow.circlepath")
-                        }
-                    }
-                }
-                Label("Nada se elimina sin tu aprobación. Primero se revisan los datos que las apps regeneran solas.", systemImage: "lock.shield")
-                    .font(.footnote).foregroundStyle(.secondary).padding(.top, 4)
-            }
-            .padding(24).frame(maxWidth: 820).frame(maxWidth: .infinity)
-        }
-        .background(AmbientBackdrop(tint: model.capacity.map { $0.available < LowSpaceMonitor.threshold ? .orange : .accentColor } ?? .gray))
-        .animation(reduceMotion ? nil : AppTheme.transition, value: model.scanning)
-        .animation(reduceMotion ? nil : AppTheme.transition, value: model.cleaningResult != nil)
     }
     @ViewBuilder private var detailView: some View {
         switch selection ?? .overview {
         case .overview:
-            overview.navigationTitle("Limpieza")
+            HomeScreen(model: model, openHistory: { selection = .history }, openConsumers: { selection = .consumers }, remaining: remainingText)
+                .navigationTitle("Limpieza")
         case .consumers:
             ConsumersView(consumers: model.consumers, files: model.largeFiles, loading: model.loadingConsumers, current: model.consumersProgress,
                           blocked: model.needsAccess ? .access : (model.scanning && model.consumers.isEmpty && !model.loadingConsumers ? .busy : nil),
@@ -628,7 +563,13 @@ struct HomeView: View {
             if let capacity = model.capacity {
                 elements.append(.status(.init(text: bytes(capacity.available) + " libres", symbol: "internaldrive")))
             }
-            let title = model.needsAccess ? "Abrir Ajustes" : (model.assessment != nil ? "Ver análisis" : (model.stopped ? "Continuar" : "Analizar"))
+            let title: String
+            switch model.homeState {
+            case .access: title = "Abrir Ajustes"
+            case .results: title = "Liberar espacio"
+            case .done: title = "Listo"
+            default: title = "Analizar"
+            }
             elements.append(.button(.init(id: .primary, title: title,
                                          symbol: model.needsAccess ? "lock.open" : "sparkle.magnifyingglass",
                                          enabled: available && !model.checkingAccess, emphasis: .primary)))
@@ -671,13 +612,13 @@ struct HomeView: View {
                     Label { Text("Historial") } icon: { SettingsIcon(symbol: "clock.arrow.circlepath", color: .orange) }.tag(SidebarItem.history)
                 }
             }
-            .safeAreaInset(edge: .bottom, spacing: 0) { SidebarStorageFooter(available: model.capacity?.available, total: model.capacity?.total) }
+            // The Cleaning screen already shows the disk; the summary is only needed elsewhere.
+            .safeAreaInset(edge: .bottom, spacing: 0) {
+                if selection != .overview { SidebarStorageFooter(available: model.capacity?.available, total: model.capacity?.total) }
+            }
             .navigationSplitViewColumnWidth(min: 190, ideal: 210, max: 280)
         } detail: {
             detailView.id(selection ?? .overview)
-                .transition(.opacity.combined(with: .offset(y: 10)))
-                .animation(reduceMotion ? nil : .easeInOut(duration: 0.28), value: selection)
-                .navigationSubtitle(status)
         }
         .frame(minWidth: 680, minHeight: 480)
         .background(NativeTouchBar(layout: touchBarLayout, action: touchBarAction).frame(width: 0, height: 0))
@@ -711,7 +652,6 @@ struct HomeView: View {
         .onReceive(NotificationCenter.default.publisher(for: Notification.Name("StorageAutopilotStartScan"))) { _ in
             PendingActions.scan = false; selection = .overview; model.requestScan()
         }
-        .onDisappear { model.shutdown() }
         .onChange(of: phase) { _, p in if p == .active { model.refresh(); model.loadLog() } }
         .onChange(of: model.scanning) { _, busy in if !busy { model.loadLog() } }
         .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in model.refresh() }
@@ -731,7 +671,7 @@ struct HomeView: View {
             Feedback.play(model.failed ? .warning : .success)
         }
         .onChange(of: model.failed) { _, failed in if failed { Feedback.play(.warning) } }
-        .onChange(of: model.currentReview?.id) { _, id in if id != nil { Feedback.play(.tap) } }
+        .onChange(of: model.homeState) { _, state in if state == .results { Feedback.play(.tap) } }
         .background(
             Color.clear.sheet(isPresented: Binding(get: { !onboardingDone }, set: { if !$0 { onboardingDone = true } })) {
                 OnboardingSheet(openSettings: { model.permissions() }, finish: { onboardingDone = true })
@@ -740,16 +680,9 @@ struct HomeView: View {
         .onReceive(NotificationCenter.default.publisher(for: Notification.Name("StorageAutopilotUndoTrash"))) { _ in model.undoTrash() }
         .sheet(item: Binding(get: { model.activeSheet }, set: { _ in })) { sheet in
             switch sheet {
-            case .cleaning(let review):
-                CleaningReviewSheet(review: review, initialSelection: model.reviewSelections[review.id], keep: { model.keepCurrentReview() },
-                                    later: { model.deferCurrentReview(selection: $0) }, approve: { model.approveCurrentReview(selectedIDs: $0) })
-                    .frame(width: sheetWidth(ideal: 600)).id(sheet.id)
-            case .cleaned(let result):
-                CleanedSummarySheet(result: result, close: { model.showCleaned = false })
-                    .frame(width: sheetWidth(ideal: 600)).id(sheet.id)
             case .assessment(let assessment):
                 StorageAssessmentSheet(assessment: assessment, close: { model.closeAssessment() }, rescan: { model.rescanAssessment() })
-                    .frame(width: sheetWidth(ideal: 660)).id(sheet.id)
+                    .frame(width: sheetWidth(ideal: 620)).id(sheet.id)
             }
         }
         #if DEBUG
@@ -897,7 +830,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
     func applicationDidFinishLaunching(_ notification: Notification) {
         Task { @MainActor in LowSpaceMonitor.shared.start() }
-        NSApplication.shared.appearance = nil
+        // `-ForceAppearance dark|light` lets the two looks be checked without changing the system setting.
+        switch UserDefaults.standard.string(forKey: "ForceAppearance") {
+        case "dark": NSApplication.shared.appearance = NSAppearance(named: .darkAqua)
+        case "light": NSApplication.shared.appearance = NSAppearance(named: .aqua)
+        default: NSApplication.shared.appearance = nil
+        }
         NSTouchBar.isAutomaticCustomizeTouchBarMenuItemEnabled = true
         // Use the bundle's layered Icon Composer asset so macOS can apply its
         // native lighting and appearance. CFBundleIconFile supplies the legacy fallback.
@@ -910,7 +848,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     var body: some Scene {
         Window("Espacio", id: "home") { HomeView(model: model) }
             .windowToolbarStyle(.unified)
-            .defaultSize(width: 900, height: 620).windowResizability(.contentMinSize)
+            .defaultSize(width: 940, height: 680).windowResizability(.contentMinSize)
         .commands {
             SidebarCommands()
             CommandGroup(before: .sidebar) {

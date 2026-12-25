@@ -5,49 +5,6 @@ import Charts
 
 private func bytesText(_ n: Int64) -> String { ByteCountFormatter.string(fromByteCount: n, countStyle: .file) }
 
-/// What the last cleaning removed, item by item, next to the change macOS actually measured.
-struct CleanedSummarySheet: View {
-    let result: CleaningExecutionResult
-    let close: () -> Void
-    private var items: [CleanedItem] { result.cleaned.sorted { $0.bytes > $1.bytes } }
-    private var listed: Int64 { result.cleaned.reduce(0) { $0 + $1.bytes } }
-    var body: some View {
-        VStack(spacing: 0) {
-            VStack(alignment: .leading, spacing: 10) {
-                SheetHeader(symbol: "checkmark.seal.fill", title: "Qué se ha limpiado",
-                            subtitle: "\(bytesText(result.measurement.actualFreedBytes)) de aumento neto medido en tu disco.")
-                Text("\(result.completed) elementos eliminados · \(bytesText(listed)) según cada herramienta · \(result.deferred) conservados. La cifra medida es la que cuenta: APFS puede tardar en devolver bloques o conservarlos en instantáneas.")
-                    .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
-            }.padding(20)
-            List {
-                ForEach(items) { item in
-                    HStack(alignment: .firstTextBaseline) {
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text(L(item.title)).lineLimit(2)
-                            Text(L(item.detail)).font(.caption).foregroundStyle(.secondary)
-                                .lineLimit(1).truncationMode(.middle).textSelection(.enabled)
-                        }
-                        Spacer()
-                        SizeText(text: bytesText(item.bytes))
-                    }.padding(.vertical, 2)
-                }
-                if items.isEmpty { Text("Esta limpieza no ha eliminado nada con detalle por elemento.").foregroundStyle(.secondary) }
-                ForEach(Array(result.notes.enumerated()), id: \.offset) { _, note in
-                    Label(note, systemImage: "shield").font(.callout).foregroundStyle(.secondary)
-                }
-            }
-            .listStyle(.inset(alternatesRowBackgrounds: true))
-            .frame(minHeight: 140, idealHeight: 300, maxHeight: 420)
-            Divider()
-            HStack { Spacer(); Button("OK") { close() }.keyboardShortcut(.defaultAction).hoverLift(1.03) }.padding(16)
-        }
-        .background(NativeTouchBar(layout: .init(name: "cleaned", elements: [
-            .status(.init(text: bytesText(result.measurement.actualFreedBytes) + " recuperados", symbol: "checkmark.circle")),
-            .button(.init(id: .close, title: "Listo", symbol: "checkmark", emphasis: .primary))
-        ], principal: .close)) { id, _ in if id == .close { close() } }.frame(width: 0, height: 0))
-    }
-}
-
 enum ConsumersTab: String, CaseIterable, Identifiable {
     case map = "Carpetas", apps = "Aplicaciones", files = "Archivos grandes"
     var id: String { rawValue }
@@ -76,6 +33,12 @@ func treemapRects(_ weights: [Double], in rect: CGRect) -> [CGRect] {
     return treemapRects(Array(weights[..<split]), in: a) + treemapRects(Array(weights[split...]), in: b)
 }
 
+/// Dos carpetas con el mismo nombre se distinguen por la que las contiene.
+func distinctTitle(_ item: SpaceConsumer, among items: [SpaceConsumer]) -> String {
+    guard items.filter({ $0.title == item.title }).count > 1 else { return item.title }
+    return item.title + " · " + FileManager.default.displayName(atPath: item.url.deletingLastPathComponent().path)
+}
+
 /// Un rectángulo del mapa: una carpeta, una app o un archivo.
 struct TreemapTile: Identifiable, Sendable {
     // Identidad estable (la ruta): con un UUID nuevo en cada render, SwiftUI recreaba todas las piezas a cada actualización.
@@ -89,14 +52,16 @@ struct TreemapTile: Identifiable, Sendable {
 
 /// Mide en solo lectura lo que hay dentro de una carpeta (un nivel), con límites de tiempo y de elementos.
 enum FolderMeasure {
-    static func children(of folder: URL, maxSeconds: TimeInterval = 12, limit: Int = 14) -> [TreemapTile] {
+    struct Listing: Sendable { let tiles: [TreemapTile]; let readable: Bool; let partial: Bool }
+    static func children(of folder: URL, maxSeconds: TimeInterval = 12, limit: Int = 14) -> Listing {
         let fm = FileManager.default
         let keys: [URLResourceKey] = [.isDirectoryKey, .isPackageKey, .isSymbolicLinkKey, .totalFileAllocatedSizeKey]
-        guard let entries = try? fm.contentsOfDirectory(at: folder, includingPropertiesForKeys: keys, options: []) else { return [] }
+        guard let entries = try? fm.contentsOfDirectory(at: folder, includingPropertiesForKeys: keys, options: []) else { return Listing(tiles: [], readable: false, partial: false) }
+        var partial = false
         let deadline = Date().addingTimeInterval(maxSeconds)
         var tiles: [TreemapTile] = []
         for entry in entries {
-            if Task.isCancelled || Date() > deadline { break }
+            if Task.isCancelled || Date() > deadline { partial = true; break }
             guard let values = try? entry.resourceValues(forKeys: Set(keys)), values.isSymbolicLink != true else { continue }
             var size = Int64(values.totalFileAllocatedSize ?? 0)
             let isFolder = values.isDirectory == true
@@ -111,7 +76,7 @@ enum FolderMeasure {
                     while !stop, let file = walker.nextObject() as? URL {
                         autoreleasepool {
                             seen += 1
-                            if seen > 60_000 || (seen % 2_000 == 0 && Date() > deadline) || Task.isCancelled { stop = true; return }
+                            if seen > 60_000 || (seen % 2_000 == 0 && Date() > deadline) || Task.isCancelled { stop = true; partial = true; return }
                             size += Int64((try? file.resourceValues(forKeys: [.totalFileAllocatedSizeKey]).totalFileAllocatedSize) ?? 0)
                         }
                     }
@@ -120,7 +85,7 @@ enum FolderMeasure {
             guard size > 0 else { continue }
             tiles.append(TreemapTile(url: entry, title: entry.lastPathComponent, bytes: size, isApplication: isPackage && entry.pathExtension == "app", drillable: isFolder && !isPackage))
         }
-        return Array(tiles.sorted { $0.bytes > $1.bytes }.prefix(limit))
+        return Listing(tiles: Array(tiles.sorted { $0.bytes > $1.bytes }.prefix(limit)), readable: true, partial: partial)
     }
 }
 
@@ -130,7 +95,7 @@ struct SpaceTreemap: View {
     @State private var browsing: URL?
     @Environment(\.accessibilityDifferentiateWithoutColor) private var differentiate
     private var tiles: [TreemapTile] {
-        items.prefix(14).map { TreemapTile(url: $0.url, title: $0.title, bytes: $0.bytes, isApplication: $0.isApplication, drillable: !$0.isApplication) }
+        items.prefix(8).map { TreemapTile(url: $0.url, title: distinctTitle($0, among: items), bytes: $0.bytes, isApplication: $0.isApplication, drillable: !$0.isApplication) }
     }
     private func open(_ tile: TreemapTile) {
         if tile.drillable { browsing = tile.url; return }
@@ -146,10 +111,10 @@ struct SpaceTreemap: View {
                         let r = rects[index].insetBy(dx: 1.5, dy: 1.5)
                         Button { open(item) } label: {
                             RoundedRectangle(cornerRadius: 8, style: .continuous)
-                                .fill((item.isApplication ? Color.purple : Color.accentColor).gradient.opacity(max(0.5, 1 - Double(index) * 0.045)))
+                                .fill(item.isApplication ? Color(red: 0.45, green: 0.22, blue: 0.68) : Color(red: 0.04, green: 0.37, blue: 0.80))
                                 .overlay(RoundedRectangle(cornerRadius: 8, style: .continuous).strokeBorder(.white.opacity(0.2), lineWidth: 0.5))
                                 .overlay(alignment: .topLeading) {
-                                    if r.width > 70 && r.height > 36 {
+                                    if r.width > 48 && r.height > 30 {
                                         VStack(alignment: .leading, spacing: 1) {
                                             Text(item.title).font(.caption.weight(.semibold)).lineLimit(1)
                                             Text(bytesText(item.bytes)).font(.caption2).monospacedDigit().opacity(0.9)
@@ -167,7 +132,6 @@ struct SpaceTreemap: View {
                         }
                         .buttonStyle(.plain)
                         .frame(width: max(0, r.width), height: max(0, r.height))
-                        .hoverLift(1.03)
                         .offset(x: r.minX, y: r.minY)
                         .help("\(item.title) · \(bytesText(item.bytes))")
                         .accessibilityLabel(Text("\(item.title), \(bytesText(item.bytes))"))
@@ -190,19 +154,24 @@ struct FolderBrowserSheet: View {
     let root: URL
     let close: () -> Void
     @State private var stack: [URL] = []
-    @State private var entries: [TreemapTile] = []
+    @State private var listing = FolderMeasure.Listing(tiles: [], readable: true, partial: false)
     @State private var loading = true
+    private var entries: [TreemapTile] { listing.tiles }
     private var current: URL { stack.last ?? root }
     private var total: Int64 { max(1, entries.reduce(0) { $0 + $1.bytes }) }
     var body: some View {
         VStack(spacing: 0) {
-            SheetHeader(symbol: "folder.fill", title: current.lastPathComponent, subtitle: current.path)
+            SheetHeader(symbol: "folder.fill", title: current.lastPathComponent,
+                        subtitle: (loading || entries.isEmpty ? "" : (listing.partial ? "≥ " : "") + bytesText(entries.reduce(0) { $0 + $1.bytes }) + " · ") + (current.path as NSString).abbreviatingWithTildeInPath)
                 .padding(20)
             if loading {
                 VStack(spacing: 10) { ProgressView(); Text("Midiendo «\(current.lastPathComponent)»…").foregroundStyle(.secondary) }
                     .frame(maxWidth: .infinity, minHeight: 200)
+            } else if !listing.readable {
+                ContentUnavailableView("No puedo leer esta carpeta", systemImage: "lock.fill", description: Text("macOS no permite abrirla. No significa que esté vacía."))
+                    .frame(minHeight: 200)
             } else if entries.isEmpty {
-                Text("Está vacía o no se puede leer.").foregroundStyle(.secondary).frame(maxWidth: .infinity, minHeight: 200)
+                Text("Esta carpeta está vacía.").foregroundStyle(.secondary).frame(maxWidth: .infinity, minHeight: 200)
             } else {
                 List(entries) { entry in
                     Button {
@@ -215,9 +184,10 @@ struct FolderBrowserSheet: View {
                                 Text(entry.title).lineLimit(1)
                                 ProgressView(value: Double(entry.bytes), total: Double(total)).tint(entry.isApplication ? .purple : .accentColor)
                             }
-                            Spacer(minLength: 8)
-                            SizeText(text: bytesText(entry.bytes))
-                            if entry.drillable { Image(systemName: "chevron.right").font(.caption).foregroundStyle(.tertiary) }
+                            SizeText(text: (listing.partial && entry.drillable ? "≥ " : "") + bytesText(entry.bytes))
+                                .frame(width: 92, alignment: .trailing)
+                            Image(systemName: "chevron.right").font(.caption).foregroundStyle(.secondary)
+                                .opacity(entry.drillable ? 1 : 0).frame(width: 10)
                         }.contentShape(Rectangle())
                     }
                     .buttonStyle(.plain)
@@ -225,6 +195,9 @@ struct FolderBrowserSheet: View {
                 }
                 .listStyle(.inset(alternatesRowBackgrounds: true))
                 .frame(minHeight: 220, idealHeight: 320, maxHeight: 420)
+                if listing.partial {
+                    Text("Carpeta muy grande: las cifras con ≥ son un mínimo.").font(.caption).foregroundStyle(.secondary).padding(.top, 8)
+                }
             }
             Divider()
             HStack(spacing: 12) {
@@ -241,7 +214,7 @@ struct FolderBrowserSheet: View {
             let url = current
             let found = await Task.detached(priority: .userInitiated) { FolderMeasure.children(of: url, limit: 40) }.value
             guard url == current else { return }
-            entries = found; loading = false
+            listing = found; loading = false
         }
     }
 }
@@ -264,24 +237,34 @@ struct ConsumersView: View {
     private var apps: [SpaceConsumer] { visibleConsumers.filter(\.isApplication) }
     private var data: [SpaceConsumer] { visibleConsumers.filter { !$0.isApplication } }
     private func hide(_ url: URL) { hidden.insert(url.path); HiddenItems.save(hidden) }
-    private func row(title: String, size: String, note: String, noteColor: Color = .secondary, url: URL) -> some View {
-        HStack(alignment: .center, spacing: 10) {
-            Image(nsImage: NSWorkspace.shared.icon(forFile: url.path)).resizable().frame(width: 32, height: 32).accessibilityHidden(true)
+    private func row(title: String, size: String, bytes: Int64, largest: Int64, note: String, noteColor: Color = .secondary, url: URL) -> some View {
+        let library = ["photoslibrary", "musiclibrary", "imovielibrary", "tvlibrary", "fcpbundle", "pvm", "utm"].contains(url.pathExtension.lowercased())
+        let detail = library ? String(localized: "Biblioteca de una app. Gestiónala desde esa app; no la borres a mano.") : L(note)
+        return HStack(spacing: 10) {
+            Image(nsImage: NSWorkspace.shared.icon(forFile: url.path)).resizable().frame(width: 28, height: 28).accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 2) {
-                Text(title).lineLimit(2)
-                Text(L(note)).font(.caption).foregroundStyle(noteColor).fixedSize(horizontal: false, vertical: true)
-                Text(url.path).font(.caption2).foregroundStyle(.tertiary).lineLimit(1).truncationMode(.middle).textSelection(.enabled)
+                HStack(spacing: 5) {
+                    Text(title).lineLimit(1).truncationMode(.middle)
+                    if library { Image(systemName: "lock.shield.fill").font(.caption).foregroundStyle(.orange).accessibilityLabel(Text("Protegido")) }
+                }
+                if !detail.isEmpty {
+                    Text(detail).font(.caption).foregroundStyle(library ? .orange : noteColor).lineLimit(2).fixedSize(horizontal: false, vertical: true).help(detail)
+                }
             }
             Spacer(minLength: 8)
-            SizeText(text: size)
-            Button { NSWorkspace.shared.activateFileViewerSelecting([url]) } label: { Label("Mostrar en Finder", systemImage: "magnifyingglass.circle.fill").labelStyle(.iconOnly) }
-                .buttonStyle(.borderless).foregroundStyle(.secondary).hoverLift(1.15).help("Mostrar en Finder")
-        }.padding(.vertical, 3).rowHover()
+            Capsule().fill(AppTheme.track.opacity(0.35)).frame(width: 110, height: 5)
+                .overlay(alignment: .leading) { Capsule().fill(Color.accentColor).frame(width: max(5, 110 * CGFloat(Double(bytes) / Double(max(1, largest)))), height: 5) }
+                .accessibilityHidden(true)
+            Text(size).monospacedDigit().frame(width: 92, alignment: .trailing)
+            Button { FileActions.reveal(url) } label: { Label("Mostrar en Finder", systemImage: "folder").labelStyle(.iconOnly) }
+                .buttonStyle(.borderless).foregroundStyle(.secondary).help("Mostrar en Finder")
+        }.padding(.vertical, 2).rowHover()
+            .help((url.path as NSString).abbreviatingWithTildeInPath)
             .accessibilityElement(children: .combine)
             .fileRow(url, onHide: { hide(url) })
     }
-    private func consumerRow(_ item: SpaceConsumer) -> some View {
-        row(title: item.title, size: (item.complete ? "" : "≥ ") + bytesText(item.bytes), note: item.note,
+    private func consumerRow(_ item: SpaceConsumer, largest: Int64) -> some View {
+        row(title: distinctTitle(item, among: consumers), size: (item.complete ? "" : "≥ ") + bytesText(item.bytes), bytes: item.bytes, largest: largest, note: item.note,
             noteColor: item.unusedMonths != nil ? .orange : .secondary, url: item.url)
     }
     var body: some View {
@@ -306,10 +289,11 @@ struct ConsumersView: View {
             } else {
                 Form {
                     Section {
-                        Picker("Vista", selection: $tab.animation(.smooth(duration: 0.35))) { ForEach(ConsumersTab.allCases) { Text(LocalizedStringKey($0.rawValue)).tag($0) } }
+                        Picker("Vista", selection: $tab) { ForEach(ConsumersTab.allCases) { Text(LocalizedStringKey($0.rawValue)).tag($0) } }
                             .pickerStyle(.segmented).labelsHidden()
-                        Text("Solo es información: nada de esta lista se borra desde aquí. Para quitar algo, usa Finder o la propia app.")
-                            .font(.callout).foregroundStyle(.secondary)
+                    } footer: {
+                        Text("Solo información: desde aquí no se borra nada.").font(.footnote).foregroundStyle(.secondary).multilineTextAlignment(.leading)
+                            .frame(maxWidth: .infinity, alignment: .leading)
                     }
                     Group {
                     switch tab {
@@ -324,20 +308,20 @@ struct ConsumersView: View {
                             }
                         }
                         Section("Carpetas") {
-                            ForEach(Array(data.prefix(12).enumerated()), id: \.element.id) { i, item in consumerRow(item).appear(Double(min(i, 8)) * 0.03) }
+                            ForEach(data.prefix(12)) { item in consumerRow(item, largest: data.map(\.bytes).max() ?? 1) }
                             if !loading && data.isEmpty { Text("No he encontrado carpetas grandes en las ubicaciones habituales.").foregroundStyle(.secondary) }
                         }
                     case .apps:
                         Section("Aplicaciones") {
-                            ForEach(Array(apps.sorted { $0.bytes > $1.bytes }.prefix(15).enumerated()), id: \.element.id) { i, item in consumerRow(item).appear(Double(min(i, 8)) * 0.03) }
+                            ForEach(apps.sorted { $0.bytes > $1.bytes }.prefix(15)) { item in consumerRow(item, largest: apps.map(\.bytes).max() ?? 1) }
                             if !loading && apps.isEmpty { Text("No hay aplicaciones grandes en /Applications.").foregroundStyle(.secondary) }
                         }
                     case .files:
                         Section("Archivos de más de 500 MB") {
-                            ForEach(Array(visibleFiles.enumerated()), id: \.element.id) { i, file in
-                                row(title: file.url.lastPathComponent, size: bytesText(file.bytes),
-                                    note: (file.modified.map { "Modificado el \($0.formatted(date: .abbreviated, time: .omitted)). " } ?? "") + "Archivo tuyo: decide tú si lo conservas.",
-                                    url: file.url).appear(Double(min(i, 8)) * 0.03)
+                            ForEach(visibleFiles) { file in
+                                row(title: file.url.lastPathComponent, size: bytesText(file.bytes), bytes: file.bytes, largest: visibleFiles.map(\.bytes).max() ?? 1,
+                                    note: file.modified.map { String(localized: "Modificado el \($0.formatted(date: .abbreviated, time: .omitted))") } ?? "",
+                                    url: file.url)
                             }
                             if loading && visibleFiles.isEmpty { HStack { ProgressView().controlSize(.small); Text("Buscando archivos grandes…").foregroundStyle(.secondary) } }
                             if !loading && visibleFiles.isEmpty { Text("No hay archivos de más de 500 MB en Descargas, Películas, Documentos, Escritorio, Imágenes ni Música.").foregroundStyle(.secondary) }
@@ -357,119 +341,114 @@ struct ConsumersView: View {
     }
 }
 
-/// Free space over time plus every cleaning, so the user can see what worked and what filled the disk again.
+/// One day of free-space readings. Days without readings stay empty: the chart never invents them.
+struct FreeSpaceDay: Identifiable {
+    let day: Date
+    let low: Double
+    let high: Double
+    let last: Double
+    let segment: Int
+    var id: Date { day }
+    static func series(_ samples: [FreeSpaceSample], since: Date, calendar: Calendar = .current) -> [FreeSpaceDay] {
+        let grouped = Dictionary(grouping: samples.filter { $0.date >= since }) { calendar.startOfDay(for: $0.date) }
+        var result: [FreeSpaceDay] = []
+        var segment = 0
+        for day in grouped.keys.sorted() {
+            let readings = grouped[day]!.sorted { $0.date < $1.date }.map { Double($0.available) / 1e9 }
+            if let previous = result.last, calendar.dateComponents([.day], from: previous.day, to: day).day ?? 0 > 1 { segment += 1 }
+            result.append(FreeSpaceDay(day: day, low: readings.min()!, high: readings.max()!, last: readings.last!, segment: segment))
+        }
+        return result
+    }
+}
+
+/// Free space day by day plus every cleaning, so the user can see what worked and what filled the disk again.
 struct HistoryView: View {
     let samples: [FreeSpaceSample]
     let cleanings: [CleaningLogEntry]
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @State private var reveal = false
+    @State private var days = 30
     @State private var selectedDate: Date?
-    private var recovered: Int64 { cleanings.reduce(0) { $0 + $1.measuredBytes } }
-    private var thresholdGB: Double { Double(LowSpaceMonitor.threshold) / 1e9 }
-    /// El color sigue el estado actual del disco, como la tarjeta principal.
-    private var tone: Color { (samples.last?.available ?? Int64.max) < LowSpaceMonitor.threshold ? .orange : .accentColor }
-    private func nearest(to date: Date) -> FreeSpaceSample? { samples.min { abs($0.date.timeIntervalSince(date)) < abs($1.date.timeIntervalSince(date)) } }
-
-    /// Resumen del mes en tono de progreso: lo recuperado y cómo ha evolucionado el espacio, sin culpar.
-    private var month: (recovered: Int64, count: Int, previous: Int64, change: Int64?) {
-        let calendar = Calendar.current
-        let start = calendar.dateInterval(of: .month, for: Date())?.start ?? Date()
-        let previousStart = calendar.date(byAdding: .month, value: -1, to: start) ?? start
-        let thisMonth = cleanings.filter { $0.date >= start }
-        let lastMonth = cleanings.filter { $0.date >= previousStart && $0.date < start }
-        let monthSamples = samples.filter { $0.date >= start }.sorted { $0.date < $1.date }
-        let change = (monthSamples.first != nil && monthSamples.count >= 2) ? monthSamples.last.map { $0.available } .flatMap { last in monthSamples.first.map { last - $0.available } } : nil
-        return (thisMonth.reduce(0) { $0 + max(0, $1.measuredBytes) }, thisMonth.count, lastMonth.reduce(0) { $0 + max(0, $1.measuredBytes) }, change)
+    @State private var showAll = false
+    private var recovered: Int64 { cleanings.reduce(0) { $0 + max(0, $1.measuredBytes) } }
+    private var thisMonth: Int64 {
+        let start = Calendar.current.dateInterval(of: .month, for: Date())?.start ?? Date()
+        return cleanings.filter { $0.date >= start }.reduce(0) { $0 + max(0, $1.measuredBytes) }
     }
-    private var trendChart: some View {
+    private var since: Date { Calendar.current.date(byAdding: .day, value: -(days - 1), to: Calendar.current.startOfDay(for: Date()))! }
+    private var thresholdGB: Double { Double(LowSpaceMonitor.threshold) / 1e9 }
+
+    private func figure(_ title: LocalizedStringKey, _ value: String) -> some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text(value).font(.system(size: 24, weight: .bold, design: .rounded)).monospacedDigit().lineLimit(1).minimumScaleFactor(0.6)
+            Text(title).font(.caption).foregroundStyle(.secondary)
+        }.frame(maxWidth: .infinity, alignment: .leading).accessibilityElement(children: .combine)
+    }
+
+    private func chart(_ series: [FreeSpaceDay]) -> some View {
         Chart {
-            ForEach(samples) { sample in
-                AreaMark(x: .value("Fecha", sample.date), y: .value("GB libres", Double(sample.available) / 1e9))
-                    .foregroundStyle(LinearGradient(colors: [tone.opacity(0.32), tone.opacity(0.02)], startPoint: .top, endPoint: .bottom))
-                    .interpolationMethod(.monotone)
-                LineMark(x: .value("Fecha", sample.date), y: .value("GB libres", Double(sample.available) / 1e9))
-                    .foregroundStyle(tone).lineStyle(StrokeStyle(lineWidth: 2.5, lineCap: .round)).interpolationMethod(.monotone)
+            ForEach(series) { d in
+                BarMark(x: .value("Día", d.day, unit: .day), yStart: .value("Mínimo", d.low), yEnd: .value("Máximo", d.high), width: .ratio(0.45))
+                    .foregroundStyle(Color.accentColor.opacity(0.28))
+                    .accessibilityHidden(true)
+                LineMark(x: .value("Día", d.day, unit: .day), y: .value("GB libres", d.last), series: .value("Tramo", d.segment))
+                    .foregroundStyle(Color.accentColor).lineStyle(StrokeStyle(lineWidth: 2))
+                PointMark(x: .value("Día", d.day, unit: .day), y: .value("GB libres", d.last))
+                    .foregroundStyle(Color.accentColor).symbolSize(28)
+                    .accessibilityLabel(Text(d.day.formatted(date: .long, time: .omitted)))
+                    .accessibilityValue(Text("\(d.last.formatted(.number.precision(.fractionLength(1)))) GB libres"))
             }
-            RuleMark(y: .value("Umbral", thresholdGB))
-                .foregroundStyle(.orange.opacity(0.8)).lineStyle(StrokeStyle(lineWidth: 1, dash: [6, 4]))
-                .annotation(position: .top, alignment: .trailing) { Text("Aviso a \(Int(thresholdGB)) GB").font(.caption2).foregroundStyle(.orange) }
-            if let last = samples.last {
-                PointMark(x: .value("Fecha", last.date), y: .value("GB libres", Double(last.available) / 1e9)).foregroundStyle(tone).symbolSize(70)
-            }
-            ForEach(cleanings) { c in
-                RuleMark(x: .value("Limpieza", c.date)).foregroundStyle(.secondary.opacity(0.6)).lineStyle(StrokeStyle(lineWidth: 1, dash: [3, 3]))
-            }
-            if let selectedDate, let sample = nearest(to: selectedDate) {
-                RuleMark(x: .value("Fecha", sample.date)).foregroundStyle(.secondary.opacity(0.5))
+            RuleMark(y: .value("Umbral", thresholdGB)).foregroundStyle(.orange).lineStyle(StrokeStyle(lineWidth: 1, dash: [5, 4]))
+            if let selectedDate, let d = series.first(where: { Calendar.current.isDate($0.day, inSameDayAs: selectedDate) }) {
+                RuleMark(x: .value("Día", d.day, unit: .day)).foregroundStyle(.secondary.opacity(0.4))
                     .annotation(position: .top, overflowResolution: .init(x: .fit(to: .chart), y: .disabled)) {
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text(sample.date.formatted(date: .abbreviated, time: .shortened)).font(.caption2).foregroundStyle(.secondary)
-                            Text(bytesText(sample.available) + " libres").font(.caption.weight(.semibold)).monospacedDigit()
-                        }.padding(6).background(.regularMaterial, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+                        Text("\(d.day.formatted(date: .abbreviated, time: .omitted)) · \(d.last.formatted(.number.precision(.fractionLength(1)))) GB")
+                            .font(.caption.weight(.semibold)).monospacedDigit()
+                            .padding(6).background(.regularMaterial, in: RoundedRectangle(cornerRadius: 6))
                     }
             }
         }
+        .chartXScale(domain: since...Date())
         .chartXSelection(value: $selectedDate)
-        .chartYScale(domain: .automatic(includesZero: false)).chartYAxisLabel("GB libres")
-        .frame(height: 280).padding(.vertical, 6)
-        // Se dibuja de izquierda a derecha al entrar; Reducir movimiento lo muestra ya completo.
-        .mask(alignment: .leading) { Rectangle().scaleEffect(x: reveal ? 1 : 0.001, anchor: .leading) }
-        .onAppear {
-            if reduceMotion { reveal = true } else { withAnimation(.easeOut(duration: 1.1)) { reveal = true } }
-        }
-        .accessibilityLabel(Text("Gráfica del espacio libre"))
-        .accessibilityValue(Text(samples.last.map { "\(bytesText($0.available)) libres ahora" } ?? ""))
+        .chartYScale(domain: .automatic(includesZero: true))
+        .frame(height: 220).padding(.top, 18)
     }
+
     var body: some View {
+        let series = FreeSpaceDay.series(samples, since: since)
+        let listed = Array(cleanings.reversed())
         Form {
             Section {
-                HStack(spacing: 12) {
-                    StatTile(title: "Espacio recuperado", value: recovered > 0 ? bytesText(recovered) : "0 GB",
-                             note: "en total", color: .green, symbol: "arrow.down.circle.fill")
-                    StatTile(title: "Limpiezas", value: cleanings.count.formatted(),
-                             note: cleanings.last.map { "Última " + $0.date.formatted(.relative(presentation: .named)) } ?? "Ninguna todavía",
-                             color: .orange, symbol: "sparkles")
-                }
-                .listRowInsets(EdgeInsets()).listRowBackground(Color.clear)
+                HStack(spacing: 16) {
+                    figure("recuperado en total", fileBytes(recovered))
+                    figure("este mes", thisMonth > 0 ? fileBytes(thisMonth) : "—")
+                    figure("limpiezas", cleanings.count.formatted())
+                }.padding(.vertical, 4)
             }
             Section {
-                if samples.count >= 2 { trendChart }
-                else {
-                    Text("Aún no hay datos suficientes para la gráfica. Se irán guardando mientras la app esté abierta.").foregroundStyle(.secondary)
-                }
-            } header: { Text("Espacio libre") } footer: {
-                Text("Las líneas discontinuas verticales marcan una limpieza; la horizontal naranja, el umbral de aviso. Pasa el cursor por la curva para ver cada momento. Se registra mientras la app está abierta (cada 5 minutos).")
-                    .font(.footnote).foregroundStyle(.secondary)
-            }
-            Section {
-                let summary = month
-                LabeledContent("Recuperado este mes") {
-                    Text(summary.recovered > 0 ? "+" + bytesText(summary.recovered) : "—").foregroundStyle(summary.recovered > 0 ? .green : .secondary).fontWeight(.semibold).monospacedDigit()
-                }
-                LabeledContent("Limpiezas este mes", value: summary.count.formatted())
-                if summary.previous > 0 { LabeledContent("El mes pasado recuperaste", value: bytesText(summary.previous)) }
-                if let change = summary.change {
-                    LabeledContent("Espacio libre desde que empezó el mes") {
-                        Text((change >= 0 ? "+" : "−") + bytesText(abs(change))).monospacedDigit()
-                    }
-                }
-            } header: { Text("Tu mes") } footer: {
-                Text(month.recovered > 0 ? "Buen ritmo: cada limpieza deja a tu Mac con más margen." : "Cuando limpies, aquí verás cuánto espacio has recuperado. El uso diario del Mac es normal y consume espacio libre.")
-                    .font(.footnote).foregroundStyle(.secondary)
+                Picker("Periodo", selection: $days) {
+                    Text("7 días").tag(7); Text("30 días").tag(30); Text("120 días").tag(120)
+                }.pickerStyle(.segmented).labelsHidden()
+                if series.isEmpty { Text("Todavía no hay lecturas en este periodo.").foregroundStyle(.secondary) }
+                else { chart(series) }
+            } header: { Text("GB libres") } footer: {
+                Text("Cada punto es la última lectura del día; la barra, el mínimo y el máximo. Los días sin la app abierta quedan en blanco. La línea naranja marca el aviso de \(Int(thresholdGB)) GB.")
+                    .font(.footnote).foregroundStyle(.secondary).multilineTextAlignment(.leading).frame(maxWidth: .infinity, alignment: .leading)
             }
             Section("Limpiezas") {
-                ForEach(cleanings.reversed()) { entry in
+                ForEach(showAll ? listed : Array(listed.prefix(8))) { entry in
                     DisclosureGroup {
                         ForEach(Array(entry.items.enumerated()), id: \.offset) { _, item in
-                            LabeledContent(item.title, value: bytesText(item.bytes)).font(.callout)
+                            LabeledContent(L(item.title), value: fileBytes(item.bytes)).font(.callout)
                         }
                     } label: {
                         LabeledContent(entry.date.formatted(date: .abbreviated, time: .shortened)) {
-                            Text("+" + bytesText(entry.measuredBytes)).foregroundStyle(.green).fontWeight(.semibold).monospacedDigit()
+                            if entry.measuredBytes > 0 { Text(fileBytes(entry.measuredBytes)).fontWeight(.semibold).monospacedDigit() }
+                            else { Text("Sin cambio") }
                         }
                     }
                 }
-                if cleanings.isEmpty { Text("Todavía no has hecho ninguna limpieza con esta versión.").foregroundStyle(.secondary) }
+                if listed.count > 8 { Button(showAll ? String(localized: "Ver menos") : String(localized: "Ver las \(listed.count)")) { showAll.toggle() }.buttonStyle(.link) }
+                if cleanings.isEmpty { Text("Todavía no has hecho ninguna limpieza.").foregroundStyle(.secondary) }
             }
         }.formStyle(.grouped)
     }

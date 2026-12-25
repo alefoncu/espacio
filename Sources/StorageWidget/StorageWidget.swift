@@ -12,7 +12,9 @@ struct CapacityEntry: TimelineEntry {
 
     var freeFraction: Double { guard let available, let total, total > 0 else { return 0 }; return min(1, max(0, Double(available) / Double(total))) }
     var used: Int64? { guard let available, let total else { return nil }; return max(0, total - available) }
-    var low: Bool { (available ?? Int64.max) < 10_000_000_000 }
+    /// Umbral elegido en Ajustes; 10 GB si la app todavía no lo ha escrito.
+    var threshold: Int64 = 10_000_000_000
+    var low: Bool { (available ?? Int64.max) < threshold }
     var verdict: (text: String, symbol: String) {
         if available == nil { return ("Sin datos", "questionmark.circle") }
         if low { return ("Queda poco espacio", "exclamationmark.triangle.fill") }
@@ -33,14 +35,14 @@ struct CapacityEntry: TimelineEntry {
 
     /// Lee la sugerencia que escribe la app. El widget está en sandbox: la ruta real del usuario se obtiene con getpwuid
     /// y el acceso de solo lectura a esa carpeta lo concede la excepción de Widget.entitlements.
-    static func readRecoverable() -> Int64? {
-        guard let entry = getpwuid(getuid()), let dir = entry.pointee.pw_dir else { return nil }
+    static func readShared() -> (recoverable: Int64?, threshold: Int64?) {
+        guard let entry = getpwuid(getuid()), let dir = entry.pointee.pw_dir else { return (nil, nil) }
         let url = URL(fileURLWithPath: String(cString: dir)).appendingPathComponent("Library/Application Support/Espacio/widget-suggestion.json")
-        struct Payload: Decodable { let updated: Date; let recoverableBytes: Int64 }
+        struct Payload: Decodable { let updated: Date; let recoverableBytes: Int64; let thresholdBytes: Int64? }
         let decoder = JSONDecoder(); decoder.dateDecodingStrategy = .iso8601
-        guard let data = try? Data(contentsOf: url), let payload = try? decoder.decode(Payload.self, from: data),
-              Date().timeIntervalSince(payload.updated) < 24 * 3600, payload.recoverableBytes >= 200_000_000 else { return nil }
-        return payload.recoverableBytes
+        guard let data = try? Data(contentsOf: url), let payload = try? decoder.decode(Payload.self, from: data) else { return (nil, nil) }
+        let fresh = Date().timeIntervalSince(payload.updated) < 24 * 3600 && payload.recoverableBytes >= 200_000_000
+        return (fresh ? payload.recoverableBytes : nil, payload.thresholdBytes)
     }
     static func current(date: Date = Date()) -> CapacityEntry {
         var url = URL(fileURLWithPath: "/")
@@ -50,7 +52,10 @@ struct CapacityEntry: TimelineEntry {
         guard let total = values?.volumeTotalCapacity, let free = values?.volumeAvailableCapacity, total > 0, free >= 0, free <= total else {
             return CapacityEntry(date: date, available: nil, total: nil, volumeName: name)
         }
-        return CapacityEntry(date: date, available: Int64(free), total: Int64(total), volumeName: name, recoverable: readRecoverable())
+        let shared = readShared()
+        var entry = CapacityEntry(date: date, available: Int64(free), total: Int64(total), volumeName: name, recoverable: shared.recoverable)
+        entry.threshold = shared.threshold ?? entry.threshold
+        return entry
     }
     static let sample = CapacityEntry(date: .now, available: 48_000_000_000, total: 245_000_000_000, volumeName: "Macintosh HD")
 }
@@ -89,9 +94,8 @@ struct WidgetRing: View {
     var body: some View {
         ZStack {
             Circle().stroke(entry.palette[0].opacity(0.18), lineWidth: lineWidth)
-            Circle().trim(from: 0, to: max(0.001, entry.freeFraction))
-                .stroke(AngularGradient(colors: entry.palette, center: .center, startAngle: .degrees(0), endAngle: .degrees(max(1, entry.freeFraction * 360))),
-                        style: StrokeStyle(lineWidth: lineWidth, lineCap: .round))
+            Circle().trim(from: 0, to: entry.total == nil ? 0.001 : max(0.001, 1 - entry.freeFraction))
+                .stroke(entry.palette[0].gradient, style: StrokeStyle(lineWidth: lineWidth, lineCap: .butt))
                 .rotationEffect(.degrees(-90))
                 .widgetAccentable()
             VStack(spacing: 0) {
@@ -125,7 +129,7 @@ struct VerdictChip: View {
     var body: some View {
         Label(entry.verdict.text, systemImage: entry.verdict.symbol)
             .font(.system(size: 12, weight: .semibold))
-            .foregroundStyle(entry.palette[0])
+            .foregroundStyle(.primary)
             .padding(.horizontal, 9).padding(.vertical, 4)
             .background(entry.palette[0].opacity(0.16), in: Capsule())
             .lineLimit(1).minimumScaleFactor(0.8)

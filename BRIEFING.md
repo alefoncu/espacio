@@ -8,8 +8,6 @@ Actualizado el 19 de noviembre de 2026. Basado en el análisis del código, la d
 
 Principio rector: *seguridad de los datos → corrección → reversibilidad → espacio recuperado → rendimiento → apariencia.* Ante la duda, la app no borra: conserva, aplaza o pregunta.
 
-Existe además una versión para iPhone (SwiftUI, iOS 17+) con el mismo concepto, aún sin instalar en ningún dispositivo (solo probada en simulador).
-
 | Dato | Valor |
 | --- | --- |
 | Nombre visible | Espacio (antes «Respiro» y «Storage Autopilot») |
@@ -58,7 +56,6 @@ Package.swift (SwiftPM, tools 6.0, macOS 14)
 ├─ StorageAutopilot   (ejecutable, ~2.800 líneas) App SwiftUI/AppKit
 ├─ StorageWidget      (ejecutable, ~270 líneas)  Extensión WidgetKit
 └─ StorageCoreTests   (~1.600 líneas)            Suite con fixtures sintéticos
-iOS/                  App iPhone independiente (XcodeGen), widget y Live Activity
 scripts/              build-app.sh, generate-icon, check-touchbar
 docs/                 ADR-001, SPEC-AUDIT, API-AUDIT, TEST-MATRIX, VISUAL-DESIGN
 Resources/            Info.plist, iconos (Respiro.icon), localización, privacidad
@@ -98,9 +95,8 @@ swift test --scratch-path /tmp/storage-autopilot-v2
 
 ## 6. Calidad y pruebas
 
-- Suite XCTest con **fixtures sintéticos**; ninguna prueba destructiva usa datos reales. Ejecución del 19 de noviembre de 2026: 145 pruebas, 0 fallos (`swift test`). La app de iPhone no se ha probado en este análisis.
+- Suite XCTest con **fixtures sintéticos**; ninguna prueba destructiva usa datos reales. Ejecución del 19 de noviembre de 2026: 145 pruebas, 0 fallos (`swift test`).
 - Cubre identidad y contenido cambiado, symlinks/hardlinks, sparse/clones APFS, paquetes como unidades, NeverTouch, acceso denegado vs ausente, nube, diario e interrupciones, duplicados, presión de recursos y restauración.
-- iOS: tests de lógica y UITests del flujo LIMPIAR → revisión → mover.
 
 ## 7. Límites y deuda conocida
 
@@ -110,7 +106,6 @@ swift test --scratch-path /tmp/storage-autopilot-v2
 - **No se promete** equivalencia con «Datos del sistema» de Apple ni bloques APFS exclusivos; los GB lógicos no se presentan como recuperación.
 - **Distribución externa** exige Developer ID y notarización (hoy solo firma local Apple Development).
 - **Pendientes técnicos**: archivado transaccional y evicción cloud reales, helper privilegiado vía SMAppService (no instalado), análisis incremental FSEvents entre sesiones, Control Center y sugerencia en el widget.
-- **iPhone**: tamaños de PhotoKit vía claves KVC no públicas (revisar antes de App Store); diálogo de borrado de Fotos y selector de carpeta sin probar.
 
 ### Inconsistencias documentales detectadas
 - El `README.md` abre diciendo «Versión 0.7.0», pero incluye secciones 0.8.0 y 0.9.0, y el `Info.plist` instalado indica 0.8.0 (build 9). Conviene unificar la versión.
@@ -132,4 +127,3 @@ swift test --scratch-path /tmp/storage-autopilot-v2
 | Widget | `Sources/StorageWidget/StorageWidget.swift` |
 | Empaquetar e instalar | `scripts/build-app.sh` |
 | Pruebas | `Tests/StorageCoreTests/`, `docs/TEST-MATRIX.md` |
-| App de iPhone | `iOS/README.md` |

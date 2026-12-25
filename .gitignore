@@ -1,7 +1,6 @@
 .build/
 build/
 .DS_Store
-iOS/dist/
 DerivedData/
 xcuserdata/
 *.xcuserstate

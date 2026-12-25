@@ -1,31 +1,10 @@
 #!/bin/zsh
-# Genera el icono de Respiro en claro, oscuro y (iOS) tintado.
-#  - iOS: tres PNG opacos en AppIcon.appiconset (iOS 18+ elige según la apariencia).
+# Genera el icono de Respiro en claro, oscuro y tintado.
 #  - macOS: Resources/Respiro.icon -> Resources/Assets.car (claro/oscuro/tintado en macOS 26+, con material Liquid Glass) y AppIcon.icns como respaldo.
 set -eu
 cd "${0:A:h:h}"
-gen() { swift scripts/generate-icon.swift "$@"; }
 
-ios_set=iOS/Resources/Assets.xcassets/AppIcon.appiconset
 tmp="$(mktemp -d)"
-for style in light dark tinted; do
-    name="AppIcon.png"; [[ $style != light ]] && name="AppIcon-$style.png"
-    gen "$ios_set/$name" ios $style
-    # Los iconos de App Store deben ser opacos: pasar por JPEG elimina el canal alfa.
-    sips -s format jpeg -s formatOptions best "$ios_set/$name" --out "$tmp/flat.jpg" >/dev/null
-    sips -s format png "$tmp/flat.jpg" --out "$ios_set/$name" >/dev/null
-done
-cat > "$ios_set/Contents.json" <<'JSON'
-{
-  "images" : [
-    { "filename" : "AppIcon.png", "idiom" : "universal", "platform" : "ios", "size" : "1024x1024" },
-    { "appearances" : [ { "appearance" : "luminosity", "value" : "dark" } ], "filename" : "AppIcon-dark.png", "idiom" : "universal", "platform" : "ios", "size" : "1024x1024" },
-    { "appearances" : [ { "appearance" : "luminosity", "value" : "tinted" } ], "filename" : "AppIcon-tinted.png", "idiom" : "universal", "platform" : "ios", "size" : "1024x1024" }
-  ],
-  "info" : { "author" : "xcode", "version" : 1 }
-}
-JSON
-
 # macOS: Resources/Respiro.icon (capas SVG con material Liquid Glass) es la fuente; ictool lo renderiza con el diseño de macOS 27.
 ictool="/Applications/Xcode.app/Contents/Applications/Icon Composer.app/Contents/Executables/ictool"
 for pair in "Default:AppIcon-respiro" "Dark:AppIcon-respiro-dark"; do
