@@ -1,5 +1,9 @@
 # Espacio para macOS
 
+Limpiador de disco para Mac: analiza qué ocupa el almacenamiento y libera espacio con el mínimo riesgo. No borra nada sin tu aprobación.
+
+📄 **[Briefing de producto (PDF)](Espacio-Briefing-de-producto.pdf)**
+
 El concepto, alcance y criterios del producto están definidos en [CONCEPTO_DEL_PRODUCTO.md](CONCEPTO_DEL_PRODUCTO.md).
 
 App SwiftUI local con una sola acción principal: **LIMPIAR**. Versión 0.9.0 con análisis conservador y **ejecución real de lotes revisados**. El motor calcula el análisis, las oportunidades, las comprobaciones y el objetivo detrás de ese botón. Los casos ambiguos aparecen en decisiones agrupadas; nada desconocido se elimina automáticamente.
