@@ -141,7 +141,7 @@ public struct SmartCleaningEngine: Sendable {
             c.recoverability = rule == .trash ? .irreversible : .regenerable
             c.recommendedAction = rule == .trash ? .emptyTrash : .deleteRegenerable
             c.evidence += [wholeDirectory ? "MODE_WHOLE" : "MODE_CONTENTS", "OWNER_NOT_RUNNING"] + (allowRecent ? [] : ["NO_WRITES_15_MIN"]) + (preselected && !recent ? ["PRESELECTED"] : []) + (recent ? ["ALLOW_RECENT"] : [])
-            if recent { c.decisionReason += " Se ha escrito hace poco: si tu editor o herramienta la está usando, ciérralo antes." }
+            if recent { c.decisionReason = String(localized: String.LocalizationValue(c.decisionReason)) + " " + String(localized: "Se ha escrito hace poco: si tu editor o herramienta la está usando, ciérralo antes.") }
             if !size.complete { c.warnings.append("Medición parcial: el tamaño real puede ser mayor.") }
             items.append(c)
         }
@@ -150,13 +150,13 @@ public struct SmartCleaningEngine: Sendable {
         for url in children("Library/Caches") {
             let name = url.lastPathComponent
             guard !name.lowercased().hasPrefix("com.apple."), !Self.appleCacheNames.contains(RunningApplications.normalized(name)) else { continue }
-            offer(url, rule: .appCache, title: "Caché de \(Self.friendlyName(name))", reason: "Caché de aplicación. Se regenera sola cuando la app la necesite.", owners: [name], wholeDirectory: false)
+            offer(url, rule: .appCache, title: String(localized: "Caché de \(Self.friendlyName(name))"), reason: String(localized: "Caché de aplicación. Se regenera sola cuando la app la necesite."), owners: [name], wholeDirectory: false)
         }
         // 2. Sandboxed applications keep their cache inside their container.
         for container in children("Library/Containers") {
             let id = container.lastPathComponent
             guard !id.lowercased().hasPrefix("com.apple.") else { continue }
-            offer(container.appendingPathComponent("Data/Library/Caches"), rule: .containerCache, title: "Caché de \(Self.friendlyName(id))", reason: "Caché dentro del contenedor de la app. Sus documentos y ajustes se conservan.", owners: [id], wholeDirectory: false)
+            offer(container.appendingPathComponent("Data/Library/Caches"), rule: .containerCache, title: String(localized: "Caché de \(Self.friendlyName(id))"), reason: String(localized: "Caché dentro del contenedor de la app. Sus documentos y ajustes se conservan."), owners: [id], wholeDirectory: false)
         }
         // 3. Chromium/Electron engine caches (Slack, Teams, VS Code, Discord…), recreated on next launch.
         for app in children("Library/Application Support") where !app.lastPathComponent.lowercased().hasPrefix("com.apple.") {
@@ -165,7 +165,7 @@ public struct SmartCleaningEngine: Sendable {
             for parent in parents {
                 for cacheName in Self.chromiumCacheNames {
                     let owners = parent == app ? [app.lastPathComponent] : [app.lastPathComponent, parent.lastPathComponent]
-                    offer(parent.appendingPathComponent(cacheName), rule: .browserEngineCache, title: "Caché web de \(Self.friendlyName(parent.lastPathComponent.first?.isLetter == true ? parent.lastPathComponent : app.lastPathComponent))", reason: "Caché del motor web de la app (\(cacheName)). Se reconstruye al abrirla.", owners: owners, wholeDirectory: true)
+                    offer(parent.appendingPathComponent(cacheName), rule: .browserEngineCache, title: String(localized: "Caché web de \(Self.friendlyName(parent.lastPathComponent.first?.isLetter == true ? parent.lastPathComponent : app.lastPathComponent))"), reason: String(localized: "Caché del motor web de la app (\(cacheName)). Se reconstruye al abrirla."), owners: owners, wholeDirectory: true)
                 }
             }
         }
@@ -204,21 +204,21 @@ public struct SmartCleaningEngine: Sendable {
         // Large re-downloads that break offline builds: offered, but the user must tick them.
         let manualOnly: Set<String> = [".m2/repository", ".nuget/packages", "miniconda3/pkgs", "anaconda3/pkgs", ".conda/pkgs"]
         for (path, title, owners) in developer {
-            offer(home.appendingPathComponent(path), rule: .developerCache, title: title, reason: "Caché de herramientas de desarrollo. Se vuelve a descargar o generar cuando haga falta (puede requerir Internet).", owners: owners, wholeDirectory: true, preselected: !manualOnly.contains(path), allowRecent: true)
+            offer(home.appendingPathComponent(path), rule: .developerCache, title: String(localized: String.LocalizationValue(title)), reason: String(localized: "Caché de herramientas de desarrollo. Se vuelve a descargar o generar cuando haga falta (puede requerir Internet)."), owners: owners, wholeDirectory: true, preselected: !manualOnly.contains(path), allowRecent: true)
         }
         for url in children(".cache") where !Self.protectedXDGNames.contains(RunningApplications.normalized(url.lastPathComponent)) {
-            offer(url, rule: .developerCache, title: "Caché de \(Self.friendlyName(url.lastPathComponent))", reason: "Caché de línea de comandos (~/.cache). Se regenera al usarse.", owners: [url.lastPathComponent], wholeDirectory: true, allowRecent: true)
+            offer(url, rule: .developerCache, title: String(localized: "Caché de \(Self.friendlyName(url.lastPathComponent))"), reason: String(localized: "Caché de línea de comandos (~/.cache). Se regenera al usarse."), owners: [url.lastPathComponent], wholeDirectory: true, allowRecent: true)
         }
         // 5. Xcode build products and device symbols.
         for project in children("Library/Developer/Xcode/DerivedData") {
             let name = project.lastPathComponent.split(separator: "-").dropLast().joined(separator: "-")
-            offer(project, rule: .derivedData, title: "DerivedData de \(name.isEmpty ? project.lastPathComponent : name)", reason: "Índices y productos de compilación de Xcode. Se regeneran en la próxima compilación.", owners: ["com.apple.dt.Xcode"], wholeDirectory: true)
+            offer(project, rule: .derivedData, title: String(localized: "DerivedData de \(name.isEmpty ? project.lastPathComponent : name)"), reason: String(localized: "Índices y productos de compilación de Xcode. Se regeneran en la próxima compilación."), owners: ["com.apple.dt.Xcode"], wholeDirectory: true)
         }
         for platform in ["iOS", "watchOS", "tvOS", "visionOS", "macOS"] {
             let versions = children("Library/Developer/Xcode/\(platform) DeviceSupport").sorted { $0.lastPathComponent.compare($1.lastPathComponent, options: .numeric) == .orderedAscending }
             // Keep the newest symbols; older ones are copied again if that device version reconnects.
             for version in versions.dropLast() {
-                offer(version, rule: .deviceSupport, title: "Símbolos de \(platform) \(version.lastPathComponent)", reason: "Símbolos de depuración de una versión anterior. Xcode los vuelve a copiar si conectas un dispositivo con esa versión.", owners: ["com.apple.dt.Xcode"], wholeDirectory: true)
+                offer(version, rule: .deviceSupport, title: String(localized: "Símbolos de \(platform) \(version.lastPathComponent)"), reason: String(localized: "Símbolos de depuración de una versión anterior. Xcode los vuelve a copiar si conectas un dispositivo con esa versión."), owners: ["com.apple.dt.Xcode"], wholeDirectory: true)
             }
         }
         // 5b. Docker images that no container uses (Colima/Docker CLI), only on explicit approval.
@@ -229,10 +229,10 @@ public struct SmartCleaningEngine: Sendable {
         // 7. Old logs and downloaded firmware.
         if let logs = oldLogs(now: now) { items.append(logs) }
         for folder in ["Library/iTunes/iPhone Software Updates", "Library/iTunes/iPad Software Updates"] {
-            offer(home.appendingPathComponent(folder), rule: .firmware, title: "Firmware descargado (\(folder.contains("iPad") ? "iPad" : "iPhone"))", reason: "Archivos .ipsw de actualización. Finder los vuelve a descargar si los necesita.", owners: ["com.apple.finder.restore"], wholeDirectory: false)
+            offer(home.appendingPathComponent(folder), rule: .firmware, title: String(localized: "Firmware descargado (\(folder.contains("iPad") ? "iPad" : "iPhone"))"), reason: String(localized: "Archivos .ipsw de actualización. Finder los vuelve a descargar si los necesita."), owners: ["com.apple.finder.restore"], wholeDirectory: false)
         }
         // 8. Trash: irreversible, never preselected.
-        offer(home.appendingPathComponent(".Trash"), rule: .trash, title: "Vaciar la Papelera", reason: "Elimina definitivamente lo que ya está en la Papelera. No se puede deshacer.", owners: [], wholeDirectory: false, preselected: false)
+        offer(home.appendingPathComponent(".Trash"), rule: .trash, title: String(localized: "Vaciar la Papelera"), reason: String(localized: "Elimina definitivamente lo que ya está en la Papelera. No se puede deshacer."), owners: [], wholeDirectory: false, preselected: false)
 
         // Nested matches (e.g. a container cache inside another root) are counted once.
         var unique: [StorageCandidate] = []
@@ -429,7 +429,7 @@ public struct SmartCleaningEngine: Sendable {
         let quarantineRoot = store.directory.appendingPathComponent("RegenerableQuarantine")
         purgeQuarantine()
         for (index, c) in review.candidates.enumerated() {
-            if Task.isCancelled { result.notes.append("Operaciones restantes canceladas; lo ya limpiado se mantiene."); break }
+            if Task.isCancelled { result.notes.append(String(localized: "Operaciones restantes canceladas; lo ya limpiado se mantiene.")); break }
             defer { progress(index + 1, review.candidates.count) }
             guard let raw = c.ruleIdentifier, let rule = RegenerableRule(rawValue: raw) else { result.deferred += 1; continue }
             let apps = running()
@@ -447,13 +447,13 @@ public struct SmartCleaningEngine: Sendable {
                     freed = Self.removeOldLogs(c.url, now: Date())
                 } else {
                     if !c.evidence.contains("ALLOW_RECENT"), let newest = Self.measure(c.url, limit: 50_000).newest, Date().timeIntervalSince(newest) < Self.quietPeriod { throw CleaningExecutionError.activeOrUnknown }
-                    freed = try detach(c.url, whole: c.evidence.contains("MODE_WHOLE"), into: quarantineRoot.appendingPathComponent(UUID().uuidString), onlyExtension: rule == .firmware ? "ipsw" : nil)
+                    freed = try detach(c.url, whole: c.evidence.contains("MODE_WHOLE"), into: quarantineRoot.appendingPathComponent(UUID().uuidString), onlyExtension: rule == .firmware ? "ipsw" : nil, addedBefore: rule == .trash ? review.created : nil)
                 }
                 result.completed += 1; result.removedBytes = SafeArithmetic.add(result.removedBytes, freed)
                 result.cleaned.append(CleanedItem(title: c.subcategory ?? c.name, bytes: freed, detail: c.url.path))
             } catch {
                 result.deferred += 1
-                if result.notes.count < 8 { result.notes.append("\(c.subcategory ?? c.name): conservado porque está en uso o ha cambiado.") }
+                if result.notes.count < 8 { result.notes.append(String(localized: "\(c.subcategory ?? c.name): conservado porque está en uso o ha cambiado.")) }
             }
         }
         purgeQuarantine()
@@ -480,7 +480,7 @@ public struct SmartCleaningEngine: Sendable {
 
     /// Atomically renames the data into a private quarantine on the same volume, then deletes it there.
     /// The app never sees a half-deleted cache, and a crash leaves only regenerable data to purge.
-    private func detach(_ url: URL, whole: Bool, into quarantine: URL, onlyExtension: String?) throws -> Int64 {
+    private func detach(_ url: URL, whole: Bool, into quarantine: URL, onlyExtension: String?, addedBefore: Date? = nil) throws -> Int64 {
         try FileManager.default.createDirectory(at: quarantine, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])
         guard let q = try? FileFingerprint.read(quarantine), q.device == (try FileFingerprint.read(url)).device, q.owner == getuid(),
               !PathPolicy.hasSymlinkAncestor(quarantine) else { throw CleaningExecutionError.unsafeResource }
@@ -489,6 +489,8 @@ public struct SmartCleaningEngine: Sendable {
         else {
             moved = try FileManager.default.contentsOfDirectory(at: url, includingPropertiesForKeys: nil, options: [])
             if let ext = onlyExtension { moved = moved.filter { $0.pathExtension.lowercased() == ext } }
+            // Emptying the Trash approves what was there when it was reviewed, never what arrived afterwards.
+            if let limit = addedBefore { moved = moved.filter { Self.wasPresent($0, at: limit) } }
         }
         var freed: Int64 = 0
         for (i, item) in moved.enumerated() {
@@ -501,6 +503,15 @@ public struct SmartCleaningEngine: Sendable {
         }
         Self.removeTree(quarantine)
         return freed
+    }
+
+    static func wasPresent(_ url: URL, at date: Date) -> Bool {
+        var fresh = url
+        fresh.removeAllCachedResourceValues()
+        if let added = try? fresh.resourceValues(forKeys: [.addedToDirectoryDateKey]).addedToDirectoryDate { return added <= date }
+        var info = stat()
+        guard lstat(url.path, &info) == 0 else { return false }
+        return Date(timeIntervalSince1970: Double(info.st_ctimespec.tv_sec) + Double(info.st_ctimespec.tv_nsec) / 1e9) <= date
     }
 
     /// Leftovers only ever contain data that was already detached from a regenerable location.

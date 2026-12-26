@@ -90,7 +90,7 @@ struct StorageAssessmentSheet: View {
             }
             Divider()
             HStack(spacing: 12) {
-                Button("Analizar de nuevo") { rescan() }.hoverLift(1.03)
+                Button("Analizar de nuevo") { rescan() }
                 Spacer()
                 Button("Cerrar") { close() }.buttonStyle(.borderedProminent).keyboardShortcut(.defaultAction)
             }.padding(16)

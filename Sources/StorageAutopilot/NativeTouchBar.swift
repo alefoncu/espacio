@@ -153,7 +153,7 @@ struct TouchBarLayout: Equatable {
             let control = NSSegmentedControl(labels: value.labels, trackingMode: .selectOne, target: self, action: #selector(segmentPressed(_:)))
             control.identifier = .init(id.rawValue)
             control.segmentStyle = .separated
-            control.setAccessibilityLabel(id == .navigation ? "Sección" : "Vista del almacenamiento")
+            control.setAccessibilityLabel(id == .navigation ? L("Sección") : L("Vista del almacenamiento"))
             for index in value.labels.indices {
                 if value.symbols.indices.contains(index) {
                     control.setLabel("", forSegment: index)
@@ -165,19 +165,19 @@ struct TouchBarLayout: Equatable {
             segments[id] = control
             let custom = NSCustomTouchBarItem(identifier: identifier)
             custom.view = control
-            custom.customizationLabel = id == .navigation ? "Secciones" : "Vista del almacenamiento"
+            custom.customizationLabel = id == .navigation ? L("Secciones") : L("Vista del almacenamiento")
             item = custom
         case .status:
             let custom = NSCustomTouchBarItem(identifier: identifier)
             let view = NativeTouchBarStatusView()
             statusView = view; custom.view = view
-            custom.customizationLabel = "Estado y espacio libre"
+            custom.customizationLabel = L("Estado y espacio libre")
             custom.visibilityPriority = .low
             item = custom
         case .selection(_, let buttons):
             let popover = NSPopoverTouchBarItem(identifier: identifier)
-            popover.collapsedRepresentationImage = symbol("checklist", label: "Selección de archivos")
-            popover.customizationLabel = "Selección de archivos"
+            popover.collapsedRepresentationImage = symbol("checklist", label: L("Selección de archivos"))
+            popover.customizationLabel = L("Selección de archivos")
             popover.showsCloseButton = true
             popover.popoverTouchBar = NSTouchBar()
             popover.popoverTouchBar.delegate = self

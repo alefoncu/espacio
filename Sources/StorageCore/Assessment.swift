@@ -30,12 +30,12 @@ public struct StorageAssessment: Identifiable, Sendable {
     public let categoryBytes: [Category: Int64]
     public let duplicatesLimited: Bool
     public var coverageDescription: String {
-        var text = "\(examined.formatted()) elementos examinados."
-        if scanLimited { text += " El recorrido quedó limitado o interrumpido; falta completar la cobertura." }
-        if issues > 0 { text += " \(issues) incidencias de acceso o lectura; no se han contabilizado como carpetas vacías." }
-        if excludedHierarchies > 0 { text += " \(excludedHierarchies) unidades protegidas, paquetes, nube o volúmenes excluidos del recorrido individual." }
-        if recommendationsLimited { text += " Se conservan los hallazgos prioritarios; esta lista no es un inventario exhaustivo de archivos." }
-        if duplicatesLimited { text += " La comprobación de duplicados quedó acotada por recursos, presupuesto o errores; no acredita ausencia de otras copias." }
+        var text = String(localized: "\(examined.formatted()) elementos examinados.")
+        if scanLimited { text += " " + String(localized: "El recorrido quedó limitado o interrumpido; falta completar la cobertura.") }
+        if issues > 0 { text += " " + String(localized: "\(issues) incidencias de acceso o lectura; no se han contabilizado como carpetas vacías.") }
+        if excludedHierarchies > 0 { text += " " + String(localized: "\(excludedHierarchies) unidades protegidas, paquetes, nube o volúmenes excluidos del recorrido individual.") }
+        if recommendationsLimited { text += " " + String(localized: "Se conservan los hallazgos prioritarios; esta lista no es un inventario exhaustivo de archivos.") }
+        if duplicatesLimited { text += " " + String(localized: "La comprobación de duplicados quedó acotada por recursos, presupuesto o errores; no acredita ausencia de otras copias.") }
         return text
     }
 }

@@ -84,10 +84,10 @@ public enum TruncationReason: String, Codable, Sendable {
     /// Spanish explanation shown to the user.
     public var explanation: String {
         switch self {
-        case .itemLimit: return "alcanzó el límite de elementos por análisis"
-        case .memoryPressure: return "el Mac tenía poca memoria disponible. Cierra apps pesadas y repítelo"
-        case .thermal: return "el Mac estaba demasiado caliente. Déjalo enfriar y repítelo"
-        case .other: return "límites de trabajo o recursos del Mac"
+        case .itemLimit: return String(localized: "alcanzó el límite de elementos por análisis")
+        case .memoryPressure: return String(localized: "el Mac tenía poca memoria disponible. Cierra apps pesadas y repítelo")
+        case .thermal: return String(localized: "el Mac estaba demasiado caliente. Déjalo enfriar y repítelo")
+        case .other: return String(localized: "límites de trabajo o recursos del Mac")
         }
     }
 }

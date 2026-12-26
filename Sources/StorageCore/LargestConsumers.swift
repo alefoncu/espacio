@@ -80,8 +80,8 @@ public struct LargestConsumersEngine: Sendable {
         case "container": return SmartCleaningEngine.friendlyName(name)
         case "application": return name.replacingOccurrences(of: ".app", with: "")
         case "support": return name
-        case "developer": return "Xcode y simuladores · \(name)"
-        case "cache": return "Caché · \(SmartCleaningEngine.friendlyName(name))"
+        case "developer": return String(localized: "Xcode y simuladores · \(name)")
+        case "cache": return String(localized: "Caché · \(SmartCleaningEngine.friendlyName(name))")
         default: return name
         }
     }
@@ -96,23 +96,23 @@ public struct LargestConsumersEngine: Sendable {
         if kind == "application" {
             guard let lastUsed else { return "" }
             let months = Calendar.current.dateComponents([.month], from: lastUsed, to: Date()).month ?? 0
-            let when = months >= 3 ? "No la abres desde hace \(months) meses." : "Abierta recientemente."
-            return when + (months >= 3 ? " Si ya no la usas, desinstálala arrastrándola a la Papelera." : "")
+            let when = months >= 3 ? String(localized: "No la abres desde hace \(months) meses.") : String(localized: "Abierta recientemente.")
+            return when + (months >= 3 ? " " + String(localized: "Si ya no la usas, desinstálala arrastrándola a la Papelera.") : "")
         }
         let name = url.lastPathComponent.lowercased()
-        if name == "claude" && kind == "support" { return "Entorno y máquina virtual de Claude. Se gestiona desde la app de Claude; Espacio nunca lo borra." }
-        if name == ".colima" { return "Máquina virtual de Docker (Colima). La limpieza ofrece borrar solo imágenes sin usar." }
-        if name == ".trash" { return "Papelera. La limpieza puede vaciarla con tu confirmación." }
-        if name == "coresimulator" { return "Simuladores de iOS y sus datos. La limpieza ofrece borrar los que ocupan más, con tu confirmación." }
-        if name == "xcode" { return "Compilaciones, símbolos y archivos de Xcode. Lo regenerable se ofrece en la limpieza; los archivos de distribución se conservan." }
-        if name == "downloads" { return "Descargas. Revísalas a mano o desde la limpieza; nada se borra sin tu selección." }
-        if name == "movies" || name == "pictures" || name == "music" || name == "documents" || name == "desktop" { return "Tus archivos personales. Espacio no los borra por su cuenta." }
+        if name == "claude" && kind == "support" { return String(localized: "Entorno y máquina virtual de Claude. Se gestiona desde la app de Claude; Espacio nunca lo borra.") }
+        if name == ".colima" { return String(localized: "Máquina virtual de Docker (Colima). La limpieza ofrece borrar solo imágenes sin usar.") }
+        if name == ".trash" { return String(localized: "Papelera. La limpieza puede vaciarla con tu confirmación.") }
+        if name == "coresimulator" { return String(localized: "Simuladores de iOS y sus datos. La limpieza ofrece borrar los que ocupan más, con tu confirmación.") }
+        if name == "xcode" { return String(localized: "Compilaciones, símbolos y archivos de Xcode. Lo regenerable se ofrece en la limpieza; los archivos de distribución se conservan.") }
+        if name == "downloads" { return String(localized: "Descargas. Revísalas a mano o desde la limpieza; nada se borra sin tu selección.") }
+        if name == "movies" || name == "pictures" || name == "music" || name == "documents" || name == "desktop" { return String(localized: "Tus archivos personales. Espacio no los borra por su cuenta.") }
         switch kind {
-        case "container": return "Documentos y datos de esa app (mensajes, medios, bases de datos). Libera espacio desde los ajustes de la propia app."
-        case "support": return "Datos de la app (ajustes, bibliotecas, descargas). Revisa si la propia app permite borrar lo que no uses."
-        case "cache": return "Caché de la app. La limpieza la ofrece cuando la app está cerrada."
-        case "developer": return "Datos de herramientas de desarrollo."
-        default: return name.hasPrefix(".") ? "Datos de una herramienta de línea de comandos o desarrollo." : "Carpeta de tu usuario. Revísala en Finder."
+        case "container": return String(localized: "Documentos y datos de esa app (mensajes, medios, bases de datos). Libera espacio desde los ajustes de la propia app.")
+        case "support": return String(localized: "Datos de la app (ajustes, bibliotecas, descargas). Revisa si la propia app permite borrar lo que no uses.")
+        case "cache": return String(localized: "Caché de la app. La limpieza la ofrece cuando la app está cerrada.")
+        case "developer": return String(localized: "Datos de herramientas de desarrollo.")
+        default: return name.hasPrefix(".") ? String(localized: "Datos de una herramienta de línea de comandos o desarrollo.") : String(localized: "Carpeta de tu usuario. Revísala en Finder.")
         }
     }
 }

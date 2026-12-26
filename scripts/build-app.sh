@@ -28,6 +28,8 @@ ditto Resources/en.lproj "$app/Contents/Resources/en.lproj"
 ditto "$products/StorageAutopilot_StorageCore.bundle" "$app/Contents/Resources/StorageAutopilot_StorageCore.bundle"
 # Desktop widget: a sandboxed WidgetKit extension inside the app bundle.
 widget="$app/Contents/PlugIns/StorageWidget.appex"
+mkdir -p "$widget/Contents/Resources/es.lproj"
+ditto Resources/en.lproj "$widget/Contents/Resources/en.lproj"
 mkdir -p "$widget/Contents/MacOS"
 cp "$products/StorageWidget" "$widget/Contents/MacOS/StorageWidget"
 cp Resources/Widget-Info.plist "$widget/Contents/Info.plist"

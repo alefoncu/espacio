@@ -264,9 +264,9 @@ public struct ReviewedCleaningEngine: Sendable {
         var trashed: Int64 = 0
         let journal = OperationJournal(store: store)
         for (index, c) in review.candidates.enumerated() {
-            if Task.isCancelled { result.notes.append("Operaciones restantes canceladas; se mantiene el resultado de las ya completadas."); break }
-            if requireCompleteAccess && !AccessCapabilityEngine().snapshot(home: home).canStartCompleteAnalysis { result.notes.append("Acceso revocado o no verificable; se detiene la ejecución."); break }
-            if try topology.capacity(at: home).available >= targetFreeBytes { result.notes.append("Objetivo alcanzado; se detienen las operaciones restantes."); break }
+            if Task.isCancelled { result.notes.append(String(localized: "Operaciones restantes canceladas; se mantiene el resultado de las ya completadas.")); break }
+            if requireCompleteAccess && !AccessCapabilityEngine().snapshot(home: home).canStartCompleteAnalysis { result.notes.append(String(localized: "Acceso revocado o no verificable; se detiene la ejecución.")); break }
+            if try topology.capacity(at: home).available >= targetFreeBytes { result.notes.append(String(localized: "Objetivo alcanzado; se detienen las operaciones restantes.")); break }
             let kindValid: Bool
             switch review.kind {
             case .regenerable: kindValid = false
@@ -278,12 +278,12 @@ public struct ReviewedCleaningEngine: Sendable {
             }
             guard eligible(c), kindValid else {
                 result.deferred += 1
-                if result.notes.count < 8 { result.notes.append("Archivo aplazado: el contexto o la regla de seguridad ya no permiten esta operación.") }
+                if result.notes.count < 8 { result.notes.append(String(localized: "Archivo aplazado: el contexto o la regla de seguridad ya no permiten esta operación.")) }
                 continue
             }
             guard review.kind == .npmCache || activity(c.url) else {
                 result.deferred += 1
-                if result.notes.count < 8 { result.notes.append("Archivo aplazado: la aplicación asociada está abierta o no se puede verificar su actividad. Cierra esa aplicación antes de repetir la revisión.") }
+                if result.notes.count < 8 { result.notes.append(String(localized: "Archivo aplazado: la aplicación asociada está abierta o no se puede verificar su actividad. Cierra esa aplicación antes de repetir la revisión.")) }
                 continue
             }
             do {
@@ -327,7 +327,7 @@ public struct ReviewedCleaningEngine: Sendable {
                 } catch {
                     let restored = staged.restoreWithoutReplacing()
                     record.state = .deferred
-                    record.detail = restored ? "El estado cambió o falló la operación; original restaurado." : "Archivo conservado en cuarentena: \(stagingURL.path). No se sobrescribe ningún archivo."
+                    record.detail = restored ? String(localized: "El estado cambió o falló la operación; original restaurado.") : String(localized: "Archivo conservado en cuarentena: \(stagingURL.path). No se sobrescribe ningún archivo.")
                     if restored { record.stagingURL = nil }
                     else { result.requiresRecovery = true }
                     result.deferred += 1; result.notes.append(record.detail)
@@ -343,9 +343,9 @@ public struct ReviewedCleaningEngine: Sendable {
                     }
                 }
                 if result.requiresRecovery { break }
-            } catch is CancellationError { result.notes.append("Operaciones restantes canceladas."); break }
+            } catch is CancellationError { result.notes.append(String(localized: "Operaciones restantes canceladas.")); break }
             catch {
-                result.deferred += 1; result.notes.append("Operación aplazada: \(error.localizedDescription)")
+                result.deferred += 1; result.notes.append(String(localized: "Operación aplazada: \(error.localizedDescription)"))
                 // A journal/storage failure must not permit a second mutation in this session.
                 if error is LocalStoreError || (error as? CleaningExecutionError) == .journalUnavailable || (error as? CleaningExecutionError) == .retainedInQuarantine {
                     result.requiresRecovery = true; break
@@ -367,7 +367,7 @@ public struct ReviewedCleaningEngine: Sendable {
         }
         do {
             try store.write(BatchDiagnostics(observedAt: Date(), kind: review.kind.rawValue, proposed: review.candidates.count, completed: result.completed, deferred: result.deferred, measurement: result.measurement, notes: Array(result.notes.prefix(16))), name: "last-cleaning-status.json")
-        } catch { result.notes.append("No se ha podido guardar el resumen diagnóstico del lote; las operaciones conservan su diario independiente.") }
+        } catch { result.notes.append(String(localized: "No se ha podido guardar el resumen diagnóstico del lote; las operaciones conservan su diario independiente.")) }
         return result
     }
     private func persist(_ record: OperationRecord, journal: OperationJournal, append: Bool = false) async throws {

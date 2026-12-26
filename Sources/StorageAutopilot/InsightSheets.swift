@@ -3,7 +3,7 @@ import AppKit
 import StorageCore
 import Charts
 
-private func bytesText(_ n: Int64) -> String { ByteCountFormatter.string(fromByteCount: n, countStyle: .file) }
+private func bytesText(_ n: Int64) -> String { fileBytes(n) }
 
 enum ConsumersTab: String, CaseIterable, Identifiable {
     case map = "Carpetas", apps = "Aplicaciones", files = "Archivos grandes"
@@ -96,19 +96,26 @@ struct SpaceTreemap: View {
     @State private var hovered: URL?
     @FocusState private var focused: URL?
     private var detail: String {
-        guard let id = hovered ?? focused, let tile = tiles.first(where: { $0.url == id }) else {
+        guard let id = hovered ?? focused, id != Self.others, let tile = tiles.first(where: { $0.url == id }) else {
             return String(localized: "Pulsa una carpeta para ver qué hay dentro; las apps se muestran en el Finder.")
         }
         let share = Double(tile.bytes) / Double(max(1, tiles.reduce(0) { $0 + $1.bytes }))
         return "\(tile.title) · \(bytesText(tile.bytes)) · \(share.formatted(.percent.precision(.fractionLength(0)))) · \((tile.url.path as NSString).abbreviatingWithTildeInPath)"
     }
-    @Environment(\.accessibilityDifferentiateWithoutColor) private var differentiate
+    private static let others = URL(fileURLWithPath: "/__otros__")
     private var tiles: [TreemapTile] {
-        items.prefix(8).map { TreemapTile(url: $0.url, title: distinctTitle($0, among: items), bytes: $0.bytes, isApplication: $0.isApplication, drillable: !$0.isApplication) }
+        var tiles = items.prefix(7).map { TreemapTile(url: $0.url, title: distinctTitle($0, among: items), bytes: $0.bytes, isApplication: $0.isApplication, drillable: !$0.isApplication) }
+        let rest = items.dropFirst(7).reduce(Int64(0)) { $0 + $1.bytes }
+        if rest > 0 { tiles.append(TreemapTile(url: Self.others, title: String(localized: "Otros"), bytes: rest, isApplication: false, drillable: false)) }
+        return tiles
     }
     private func open(_ tile: TreemapTile) {
+        if tile.url == Self.others { return }
         if tile.drillable { browsing = tile.url; return }
         FileActions.reveal(tile.url)
+    }
+    private func fill(_ index: Int, _ item: TreemapTile) -> Color {
+        item.url == Self.others ? AppTheme.used.opacity(0.3) : AppTheme.brand.opacity(max(0.12, 0.34 - Double(index) * 0.035))
     }
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
@@ -120,21 +127,19 @@ struct SpaceTreemap: View {
                         let r = rects[index].insetBy(dx: 1.5, dy: 1.5)
                         Button { open(item) } label: {
                             RoundedRectangle(cornerRadius: 8, style: .continuous)
-                                .fill(item.isApplication ? Color(red: 0.45, green: 0.22, blue: 0.68) : Color(red: 0.04, green: 0.37, blue: 0.80))
-                                .overlay(RoundedRectangle(cornerRadius: 8, style: .continuous).strokeBorder(.white.opacity(0.2), lineWidth: 0.5))
+                                .fill(fill(index, item))
+                                .overlay(RoundedRectangle(cornerRadius: 8, style: .continuous)
+                                    .strokeBorder(AppTheme.brand.opacity(hovered == item.url || focused == item.url ? 0.9 : 0.3), lineWidth: hovered == item.url ? 2 : 1))
                                 .overlay(alignment: .topLeading) {
-                                    if r.width > 48 && r.height > 30 {
+                                    if r.width > 56 && r.height > 34 {
                                         VStack(alignment: .leading, spacing: 1) {
-                                            Text(item.title).font(.caption.weight(.semibold)).lineLimit(1)
-                                            Text(bytesText(item.bytes)).font(.caption2).monospacedDigit().opacity(0.9)
-                                        }.foregroundStyle(AppTheme.onAccent).padding(6)
-                                    }
-                                }
-                                .overlay(alignment: .bottomTrailing) {
-                                    // Diferenciar sin color: apps y carpetas llevan además un símbolo.
-                                    if differentiate && r.width > 40 && r.height > 30 {
-                                        Image(systemName: item.isApplication ? "app.fill" : "folder.fill")
-                                            .font(.caption).foregroundStyle(.white.opacity(0.9)).padding(5)
+                                            HStack(spacing: 4) {
+                                                // Apps and folders are told apart by symbol, never by colour alone.
+                                                if item.url != Self.others { Image(systemName: item.isApplication ? "app.fill" : "folder.fill").font(.caption2) }
+                                                Text(item.title).font(.caption.weight(.semibold)).lineLimit(1)
+                                            }
+                                            Text(fileBytes(item.bytes)).font(.caption2).monospacedDigit()
+                                        }.foregroundStyle(AppTheme.ink).padding(7)
                                     }
                                 }
                                 .contentShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
@@ -144,14 +149,13 @@ struct SpaceTreemap: View {
                         .onHover { inside in if inside { hovered = item.url } else if hovered == item.url { hovered = nil } }
                         .frame(width: max(0, r.width), height: max(0, r.height))
                         .offset(x: r.minX, y: r.minY)
-                        .help("\(item.title) · \(bytesText(item.bytes))")
-                        .accessibilityLabel(Text("\(item.title), \(bytesText(item.bytes))"))
-                        .accessibilityHint(Text(item.drillable ? "Abre una hoja con el contenido de la carpeta" : "Muestra el elemento en el Finder"))
-                        .fileRow(item.url, draggable: false, keys: false)
+                        .help("\(item.title) · \(fileBytes(item.bytes))")
+                        .accessibilityLabel(Text("\(item.title), \(fileBytes(item.bytes))"))
+                        .accessibilityHint(Text(item.drillable ? "Abre una hoja con el contenido de la carpeta" : (item.url == Self.others ? "" : "Muestra el elemento en el Finder")))
                     }
                 }
             }.frame(height: 220)
-            Text(detail).font(.caption).foregroundStyle(.secondary).lineLimit(1).truncationMode(.middle).monospacedDigit()
+            Text(detail).font(.caption).foregroundStyle(AppTheme.secondary).lineLimit(1).truncationMode(.middle).monospacedDigit()
         }
         .sheet(item: $browsing) { url in
             FolderBrowserSheet(root: url) { browsing = nil }
@@ -190,10 +194,10 @@ struct FolderBrowserSheet: View {
                     } label: {
                         HStack(spacing: 10) {
                             Image(systemName: entry.drillable ? "folder.fill" : (entry.isApplication ? "app.fill" : "doc.fill"))
-                                .foregroundStyle(entry.isApplication ? Color.purple : Color.accentColor).frame(width: 20)
+                                .foregroundStyle(AppTheme.brand).frame(width: 20)
                             VStack(alignment: .leading, spacing: 3) {
                                 Text(entry.title).lineLimit(1)
-                                ProgressView(value: Double(entry.bytes), total: Double(total)).tint(entry.isApplication ? .purple : .accentColor)
+                                ProgressView(value: Double(entry.bytes), total: Double(total)).tint(AppTheme.brand)
                             }
                             SizeText(text: (listing.partial && entry.drillable ? "≥ " : "") + bytesText(entry.bytes))
                                 .frame(width: 92, alignment: .trailing)
@@ -257,17 +261,17 @@ struct ConsumersView: View {
             VStack(alignment: .leading, spacing: 2) {
                 HStack(spacing: 5) {
                     Text(title).lineLimit(1).truncationMode(.middle)
-                    if library { Image(systemName: "lock.shield.fill").font(.caption).foregroundStyle(.orange).accessibilityLabel(Text("Protegido")) }
+                    if library { Image(systemName: "lock.shield.fill").font(.caption).foregroundStyle(AppTheme.amber).accessibilityLabel(Text("Protegido")) }
                 }
                 if !detail.isEmpty {
-                    Text(detail).font(.caption).foregroundStyle(library ? .orange : noteColor).lineLimit(2).fixedSize(horizontal: false, vertical: true).help(detail)
+                    Text(detail).font(.caption).foregroundStyle(library ? AppTheme.amber : noteColor).lineLimit(2).fixedSize(horizontal: false, vertical: true).help(detail)
                 }
             }
             Spacer(minLength: 8)
-            Capsule().fill(AppTheme.track.opacity(0.35)).frame(width: 110, height: 5)
-                .overlay(alignment: .leading) { Capsule().fill(Color.accentColor).frame(width: max(5, 110 * CGFloat(Double(bytes) / Double(max(1, largest)))), height: 5) }
+            Capsule().fill(AppTheme.used.opacity(0.3)).frame(width: 80, height: 5)
+                .overlay(alignment: .leading) { Capsule().fill(AppTheme.brand).frame(width: max(5, 80 * CGFloat(Double(bytes) / Double(max(1, largest)))), height: 5) }
                 .accessibilityHidden(true)
-            Text(size).monospacedDigit().frame(width: 92, alignment: .trailing)
+            Text(size).monospacedDigit().frame(width: 80, alignment: .trailing)
             actionButton(url)
             Button { FileActions.reveal(url) } label: { Label("Mostrar en Finder", systemImage: "folder").labelStyle(.iconOnly) }
                 .buttonStyle(.borderless).foregroundStyle(.secondary).help("Mostrar en Finder")
@@ -293,7 +297,25 @@ struct ConsumersView: View {
     }
     private func consumerRow(_ item: SpaceConsumer, largest: Int64) -> some View {
         row(title: distinctTitle(item, among: consumers), size: (item.complete ? "" : "≥ ") + bytesText(item.bytes), bytes: item.bytes, largest: largest, note: item.note,
-            noteColor: item.unusedMonths != nil ? .orange : .secondary, url: item.url)
+            noteColor: item.unusedMonths != nil ? AppTheme.amber : .secondary, url: item.url)
+    }
+    private func rows<ID: Hashable, Row: View>(_ ids: [ID], @ViewBuilder content: @escaping (ID) -> Row) -> some View {
+        VStack(spacing: 0) {
+            ForEach(Array(ids.enumerated()), id: \.element) { index, id in
+                if index > 0 { Divider().padding(.leading, 38) }
+                content(id).padding(.vertical, 7)
+            }
+        }
+        .padding(.horizontal, 14).padding(.vertical, 4).card()
+    }
+    @ViewBuilder private func list(_ items: [SpaceConsumer], empty: LocalizedStringKey) -> some View {
+        if !items.isEmpty {
+            rows(items.map(\.url)) { url in
+                if let item = items.first(where: { $0.url == url }) { consumerRow(item, largest: items.map(\.bytes).max() ?? 1) }
+            }
+        } else if !loading {
+            Text(empty).foregroundStyle(AppTheme.secondary)
+        }
     }
     var body: some View {
         Group {
@@ -304,7 +326,7 @@ struct ConsumersView: View {
                         Label("Se necesita Acceso total al disco", systemImage: "lock.fill")
                     } description: {
                         Text("Para medir tus carpetas, activa Espacio en Ajustes del Sistema.")
-                    } actions: { Button("Abrir Ajustes…") { grantAccess() }.hoverLift(1.03) }
+                    } actions: { Button("Abrir Ajustes…") { grantAccess() } }
                 case .busy:
                     ContentUnavailableView("Disponible al terminar la limpieza", systemImage: "hourglass",
                                            description: Text("La medición empezará cuando acabe el proceso en curso."))
@@ -315,55 +337,42 @@ struct ConsumersView: View {
                     Text(current.isEmpty ? "Midiendo tu disco…" : "Midiendo: \(current)").foregroundStyle(.secondary).lineLimit(1)
                 }.frame(maxWidth: .infinity, maxHeight: .infinity)
             } else {
-                Form {
-                    Section {
-                        Picker("Vista", selection: $tab) { ForEach(ConsumersTab.allCases) { Text(LocalizedStringKey($0.rawValue)).tag($0) } }
-                            .pickerStyle(.segmented).labelsHidden()
-                    } footer: {
-                        Text("Solo información: desde aquí no se borra nada.").font(.footnote).foregroundStyle(.secondary).multilineTextAlignment(.leading)
-                            .frame(maxWidth: .infinity, alignment: .leading)
-                    }
-                    Group {
+                Screen(centred: false, spacing: 14) {
                     switch tab {
                     case .map:
-                        if !visibleConsumers.isEmpty {
-                            Section {
-                                SpaceTreemap(items: visibleConsumers).padding(.vertical, 4)
-                                HStack(spacing: 14) {
-                                    Label("Aplicaciones", systemImage: "app.fill").foregroundStyle(.purple)
-                                    Label("Datos y carpetas", systemImage: "folder.fill").foregroundStyle(Color.accentColor)
-                                }.font(.caption)
-                            }
-                        }
-                        Section("Carpetas") {
-                            ForEach(data.prefix(12)) { item in consumerRow(item, largest: data.map(\.bytes).max() ?? 1) }
-                            if !loading && data.isEmpty { Text("No he encontrado carpetas grandes en las ubicaciones habituales.").foregroundStyle(.secondary) }
-                        }
+                        if !visibleConsumers.isEmpty { SpaceTreemap(items: visibleConsumers).padding(12).card() }
+                        list(data.prefix(12).map { $0 }, empty: "No he encontrado carpetas grandes en las ubicaciones habituales.")
                     case .apps:
-                        Section("Aplicaciones") {
-                            ForEach(apps.sorted { $0.bytes > $1.bytes }.prefix(15)) { item in consumerRow(item, largest: apps.map(\.bytes).max() ?? 1) }
-                            if !loading && apps.isEmpty { Text("No hay aplicaciones grandes en /Applications.").foregroundStyle(.secondary) }
-                        }
+                        list(Array(apps.sorted { $0.bytes > $1.bytes }.prefix(15)), empty: "No hay aplicaciones grandes en /Applications.")
                     case .files:
-                        Section("Archivos de más de 500 MB") {
-                            ForEach(visibleFiles) { file in
-                                row(title: file.url.lastPathComponent, size: bytesText(file.bytes), bytes: file.bytes, largest: visibleFiles.map(\.bytes).max() ?? 1,
-                                    note: file.modified.map { String(localized: "Modificado el \($0.formatted(date: .abbreviated, time: .omitted))") } ?? "",
-                                    url: file.url)
+                        if !visibleFiles.isEmpty {
+                            rows(visibleFiles.map(\.id)) { id in
+                                if let file = visibleFiles.first(where: { $0.id == id }) {
+                                    row(title: file.url.lastPathComponent, size: bytesText(file.bytes), bytes: file.bytes, largest: visibleFiles.map(\.bytes).max() ?? 1,
+                                        note: file.modified.map { String(localized: "Modificado el \($0.formatted(date: .abbreviated, time: .omitted))") } ?? "",
+                                        url: file.url)
+                                }
                             }
-                            if loading && visibleFiles.isEmpty { HStack { ProgressView().controlSize(.small); Text("Buscando archivos grandes…").foregroundStyle(.secondary) } }
-                            if !loading && visibleFiles.isEmpty { Text("No hay archivos de más de 500 MB en Descargas, Películas, Documentos, Escritorio, Imágenes ni Música.").foregroundStyle(.secondary) }
                         }
+                        if loading && visibleFiles.isEmpty { HStack { ProgressView().controlSize(.small); Text("Buscando archivos grandes…").foregroundStyle(AppTheme.secondary) } }
+                        if !loading && visibleFiles.isEmpty { Text("No hay archivos de más de 500 MB en Descargas, Películas, Documentos, Escritorio, Imágenes ni Música.").foregroundStyle(AppTheme.secondary).multilineTextAlignment(.center) }
                     }
-                    }.transition(.opacity.combined(with: .offset(y: 8)))
-                }.formStyle(.grouped)
-                    .animation(.smooth(duration: 0.35), value: tab)
+                } footer: {
+                    ActionBar(note: String(localized: "Solo información: desde aquí no se borra nada.")) {
+                        Button("Medir de nuevo") { rescan() }.buttonStyle(.secondaryPill).disabled(loading || blocked != nil)
+                    }
+                }
+                .animation(AppTheme.transition, value: tab)
             }
         }
+        .background(AppTheme.background)
         .toolbar {
+            ToolbarItem(placement: .principal) {
+                Picker("Vista", selection: $tab) { ForEach(ConsumersTab.allCases) { Text(LocalizedStringKey($0.rawValue)).tag($0) } }
+                    .pickerStyle(.segmented).labelsHidden().fixedSize()
+            }
             ToolbarItem(placement: .primaryAction) {
                 if loading { ProgressView().controlSize(.small).help(current.isEmpty ? "Midiendo…" : "Midiendo: \(current)") }
-                else { Button { rescan() } label: { Label("Medir de nuevo", systemImage: "arrow.clockwise") }.disabled(blocked != nil).hoverLift(1.1).help("Medir de nuevo") }
             }
         }
     }
@@ -409,24 +418,31 @@ struct HistoryView: View {
     private func figure(_ title: LocalizedStringKey, _ value: String) -> some View {
         VStack(alignment: .leading, spacing: 2) {
             Text(value).font(.system(size: 24, weight: .bold, design: .rounded)).monospacedDigit().lineLimit(1).minimumScaleFactor(0.6)
-            Text(title).font(.caption).foregroundStyle(.secondary)
-        }.frame(maxWidth: .infinity, alignment: .leading).accessibilityElement(children: .combine)
+            Text(title).font(.caption).foregroundStyle(AppTheme.secondary)
+        }.frame(maxWidth: .infinity, alignment: .leading).padding(14).card().accessibilityElement(children: .combine)
     }
 
     private func chart(_ series: [FreeSpaceDay]) -> some View {
-        Chart {
+        let cleaned = series.filter { d in cleanings.contains { Calendar.current.isDate($0.date, inSameDayAs: d.day) } }
+        return Chart {
             ForEach(series) { d in
-                BarMark(x: .value("Día", d.day, unit: .day), yStart: .value("Mínimo", d.low), yEnd: .value("Máximo", d.high), width: .ratio(0.45))
-                    .foregroundStyle(Color.accentColor.opacity(0.28))
+                AreaMark(x: .value("Día", d.day, unit: .day), y: .value("GB libres", d.last), series: .value("Tramo", d.segment), stacking: .unstacked)
+                    .foregroundStyle(LinearGradient(colors: [AppTheme.brand.opacity(0.28), AppTheme.brand.opacity(0.02)], startPoint: .top, endPoint: .bottom))
                     .accessibilityHidden(true)
                 LineMark(x: .value("Día", d.day, unit: .day), y: .value("GB libres", d.last), series: .value("Tramo", d.segment))
-                    .foregroundStyle(Color.accentColor).lineStyle(StrokeStyle(lineWidth: 2))
+                    .foregroundStyle(AppTheme.brand).lineStyle(StrokeStyle(lineWidth: 2))
                 PointMark(x: .value("Día", d.day, unit: .day), y: .value("GB libres", d.last))
-                    .foregroundStyle(Color.accentColor).symbolSize(28)
+                    .foregroundStyle(AppTheme.brand).symbolSize(16)
                     .accessibilityLabel(Text(d.day.formatted(date: .long, time: .omitted)))
                     .accessibilityValue(Text("\(d.last.formatted(.number.precision(.fractionLength(1)))) GB libres"))
             }
-            RuleMark(y: .value("Umbral", thresholdGB)).foregroundStyle(.orange).lineStyle(StrokeStyle(lineWidth: 1, dash: [5, 4]))
+            ForEach(cleaned) { d in
+                PointMark(x: .value("Día", d.day, unit: .day), y: .value("GB libres", d.last))
+                    .foregroundStyle(AppTheme.mint).symbolSize(110).symbol(.diamond)
+                    .accessibilityLabel(Text("Limpieza"))
+                    .accessibilityValue(Text(d.day.formatted(date: .long, time: .omitted)))
+            }
+            RuleMark(y: .value("Umbral", thresholdGB)).foregroundStyle(AppTheme.amber).lineStyle(StrokeStyle(lineWidth: 1, dash: [5, 4]))
             if let selectedDate, let d = series.first(where: { Calendar.current.isDate($0.day, inSameDayAs: selectedDate) }) {
                 RuleMark(x: .value("Día", d.day, unit: .day)).foregroundStyle(.secondary.opacity(0.4))
                     .annotation(position: .top, overflowResolution: .init(x: .fit(to: .chart), y: .disabled)) {
@@ -436,59 +452,79 @@ struct HistoryView: View {
                     }
             }
         }
-        .chartXScale(domain: since...Date())
+        .chartXScale(domain: max(since, min(series.first?.day ?? since, Calendar.current.date(byAdding: .day, value: -6, to: Date()) ?? since))...Date())
         .chartXSelection(value: $selectedDate)
         .chartYScale(domain: .automatic(includesZero: true))
-        .frame(height: 220).padding(.top, 18)
+        .frame(height: 200).padding(.top, 18)
+    }
+
+    /// A block with its title, as in the rest of the app.
+    private func block<Content: View>(_ title: LocalizedStringKey, @ViewBuilder content: () -> Content) -> some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Text(title).font(.headline).accessibilityAddTraits(.isHeader)
+            content()
+        }
+        .padding(16).frame(maxWidth: .infinity, alignment: .leading).card()
+    }
+    private func note(_ text: String) -> some View {
+        Text(text).font(.caption).foregroundStyle(AppTheme.secondary).fixedSize(horizontal: false, vertical: true)
     }
 
     var body: some View {
         let series = FreeSpaceDay.series(samples, since: since)
         let listed = Array(cleanings.reversed())
-        Form {
-            Section {
-                HStack(spacing: 16) {
-                    figure("recuperado en total", fileBytes(recovered))
-                    figure("este mes", thisMonth > 0 ? fileBytes(thisMonth) : "—")
-                    figure("limpiezas", cleanings.count.formatted())
-                }.padding(.vertical, 4)
+        let largestGrowth = max(1, growth.map(\.growthBytes).max() ?? 1)
+        Screen(centred: false, spacing: 14) {
+            HStack(spacing: 10) {
+                figure("recuperado en total", fileBytes(recovered))
+                figure("este mes", thisMonth > 0 ? fileBytes(thisMonth) : "—")
+                figure("limpiezas", cleanings.count.formatted())
             }
-            Section {
+            block("Espacio libre") {
                 Picker("Periodo", selection: $days) {
                     Text("7 días").tag(7); Text("30 días").tag(30); Text("120 días").tag(120)
-                }.pickerStyle(.segmented).labelsHidden()
-                if series.isEmpty { Text("Todavía no hay lecturas en este periodo.").foregroundStyle(.secondary) }
-                else { chart(series) }
-            } header: { Text("GB libres") } footer: {
-                Text("Cada punto es la última lectura del día; la barra, el mínimo y el máximo. Los días sin la app abierta quedan en blanco. La línea naranja marca el aviso de \(Int(thresholdGB)) GB.")
-                    .font(.footnote).foregroundStyle(.secondary).multilineTextAlignment(.leading).frame(maxWidth: .infinity, alignment: .leading)
+                }.pickerStyle(.segmented).labelsHidden().fixedSize()
+                if series.isEmpty { note(String(localized: "Todavía no hay lecturas en este periodo.")) }
+                else {
+                    chart(series)
+                    note(String(localized: "El rombo verde marca un día con limpieza; la línea discontinua, el aviso de \(Int(thresholdGB)) GB."))
+                    if series.count < 5 { note(String(localized: "Con pocos días todavía dice poco; se irá llenando.")) }
+                }
             }
-            Section {
+            block("Qué ha crecido") {
                 ForEach(growth.prefix(5)) { item in
-                    LabeledContent(L(item.category.rawValue)) { Text("+" + fileBytes(item.growthBytes)).monospacedDigit() }
+                    HStack(spacing: 10) {
+                        Text(L(item.category.rawValue)).lineLimit(1)
+                        Spacer(minLength: 8)
+                        Capsule().fill(AppTheme.used.opacity(0.3)).frame(width: 140, height: 6)
+                            .overlay(alignment: .leading) { Capsule().fill(AppTheme.amber).frame(width: max(6, 140 * CGFloat(Double(item.growthBytes) / Double(largestGrowth))), height: 6) }
+                            .accessibilityHidden(true)
+                        Text("+" + fileBytes(item.growthBytes)).monospacedDigit().frame(width: 80, alignment: .trailing)
+                    }.accessibilityElement(children: .combine)
                 }
-                if growth.isEmpty { Text("Nada destacable entre los dos últimos análisis completos, o todavía no hay dos.").foregroundStyle(.secondary) }
-            } header: { Text("Qué ha crecido") } footer: {
-                if let days = growth.first?.days {
-                    Text("Comparado con el análisis de hace \(max(1, Int(days.rounded()))) días.").font(.footnote).foregroundStyle(.secondary).frame(maxWidth: .infinity, alignment: .leading)
-                }
+                if growth.isEmpty { note(String(localized: "Nada destacable entre los dos últimos análisis completos, o todavía no hay dos.")) }
+                else if let days = growth.first?.days { note(String(localized: "Comparado con el análisis de hace \(max(1, Int(days.rounded()))) días.")) }
             }
-            Section("Limpiezas") {
-                ForEach(showAll ? listed : Array(listed.prefix(8))) { entry in
+            block("Limpiezas") {
+                ForEach(showAll ? listed : Array(listed.prefix(6))) { entry in
                     DisclosureGroup {
                         ForEach(Array(entry.items.enumerated()), id: \.offset) { _, item in
                             LabeledContent(L(item.title), value: fileBytes(item.bytes)).font(.callout)
                         }
                     } label: {
-                        LabeledContent(entry.date.formatted(date: .abbreviated, time: .shortened)) {
+                        HStack {
+                            Text(entry.date.formatted(date: .abbreviated, time: .shortened))
+                            Spacer()
                             if entry.measuredBytes > 0 { Text(fileBytes(entry.measuredBytes)).fontWeight(.semibold).monospacedDigit() }
-                            else { Text("Sin cambio") }
+                            else { Text("Sin cambio").foregroundStyle(AppTheme.secondary) }
                         }
                     }
                 }
-                if listed.count > 8 { Button(showAll ? String(localized: "Ver menos") : String(localized: "Ver las \(listed.count)")) { showAll.toggle() }.buttonStyle(.link) }
-                if cleanings.isEmpty { Text("Todavía no has hecho ninguna limpieza.").foregroundStyle(.secondary) }
+                if listed.count > 6 { Button(showAll ? String(localized: "Ver menos") : String(localized: "Ver las \(listed.count)")) { showAll.toggle() }.buttonStyle(.link) }
+                if cleanings.isEmpty { note(String(localized: "Todavía no has hecho ninguna limpieza.")) }
             }
-        }.formStyle(.grouped)
+        } footer: {
+            ActionBar(note: String(localized: "Los días sin la app abierta quedan en blanco."), symbol: "calendar") { EmptyView() }
+        }
     }
 }

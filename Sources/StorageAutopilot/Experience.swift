@@ -212,87 +212,47 @@ struct SettingsView: View {
 // MARK: - Introducción (primer uso)
 
 struct OnboardingSheet: View {
-    let openSettings: () -> Void
     let finish: () -> Void
-    @State private var step = 0
-    private struct Page { let symbol: String; let color: Color; let title: LocalizedStringKey; let text: LocalizedStringKey }
-    private let pages: [Page] = [
-        .init(symbol: "magnifyingglass", color: .blue, title: "Qué mira Espacio",
-              text: "Busca primero los datos que las apps regeneran solas (cachés y restos) y después lo que más ocupa. Todo se analiza en tu Mac: no hay subidas ni telemetría."),
-        .init(symbol: "lock.shield.fill", color: .green, title: "Qué no toca nunca sin ti",
-              text: "Nada se elimina sin tu aprobación. Tus archivos personales solo se mueven a la Papelera si tú lo decides, y puedes deshacerlo con ⌘Z."),
-        .init(symbol: "lock.open.fill", color: .orange, title: "Un permiso, tu decisión",
-              text: "Para analizar el disco completo, macOS pide activar Espacio en Ajustes › Privacidad y seguridad › Acceso total al disco. Espacio solo abre esa pantalla; el permiso lo das tú.")
-    ]
     var body: some View {
-        let page = pages[step]
-        VStack(spacing: 18) {
-            ZStack {
-                Circle().fill(page.color.gradient).frame(width: 76, height: 76)
-                Image(systemName: page.symbol).font(.system(size: 32, weight: .semibold)).foregroundStyle(.white)
-            }.accessibilityHidden(true)
-            Text(page.title).font(.title.weight(.semibold))
-            Text(page.text).font(.body).foregroundStyle(.secondary).multilineTextAlignment(.center)
-                .fixedSize(horizontal: false, vertical: true).frame(maxWidth: 420)
-            HStack(spacing: 6) {
-                ForEach(pages.indices, id: \.self) { i in
-                    Circle().fill(i == step ? Color.accentColor : Color.secondary.opacity(0.3)).frame(width: 7, height: 7)
-                }
-            }.accessibilityElement().accessibilityLabel(Text("Paso \(step + 1) de \(pages.count)"))
-            HStack {
-                Button("Omitir") { finish() }.buttonStyle(.link)
-                Spacer()
-                if step == pages.count - 1 {
-                    Button("Abrir Ajustes…") { openSettings() }
-                }
-                Button(step == pages.count - 1 ? "Empezar" : "Continuar") {
-                    if step == pages.count - 1 { finish() } else { withAnimation(AppTheme.transition) { step += 1 } }
-                }.keyboardShortcut(.defaultAction).buttonStyle(.borderedProminent).controlSize(.large)
+        VStack(spacing: 22) {
+            VStack(spacing: 6) {
+                Text("Recupera espacio sin sustos").font(.title.weight(.bold)).accessibilityAddTraits(.isHeader)
+                Text("Tres cosas antes de empezar.").foregroundStyle(AppTheme.secondary)
             }
+            VStack(alignment: .leading, spacing: 18) {
+                row("magnifyingglass", "Primero miro", "Busco lo que las apps vuelven a crear solas y lo que más ocupa.")
+                row("lock.shield", "Tú decides", "No se borra nada sin tu permiso. Lo que no se puede recuperar te lo aviso aparte.")
+                row("laptopcomputer", "Todo se queda en tu Mac", "Sin subidas ni telemetría.")
+            }
+            Button("Empezar") { finish() }.buttonStyle(.pill(.primary, minWidth: 200)).keyboardShortcut(.defaultAction)
         }
-        .padding(28).frame(width: 520)
+        .padding(32).frame(width: 460)
+        .background(AppTheme.surface)
         .interactiveDismissDisabled()
+    }
+    private func row(_ symbol: String, _ title: LocalizedStringKey, _ text: LocalizedStringKey) -> some View {
+        HStack(alignment: .top, spacing: 14) {
+            Image(systemName: symbol).font(.system(size: 16, weight: .semibold)).foregroundStyle(AppTheme.brand)
+                .frame(width: 34, height: 34).background(AppTheme.brand.opacity(0.14), in: Circle()).accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(title).font(.body.weight(.semibold))
+                Text(text).font(.callout).foregroundStyle(AppTheme.secondary).fixedSize(horizontal: false, vertical: true)
+            }
+            Spacer(minLength: 0)
+        }
+        .accessibilityElement(children: .combine)
     }
 }
 
 // MARK: - Barra de menús
 
-struct MenuBarContent: View {
-    let model: AppModel
-    @Environment(\.openWindow) private var openWindow
-    private func gb(_ n: Int64) -> String { ByteCountFormatter.string(fromByteCount: n, countStyle: .decimal) }
-    var body: some View {
-        if let available = model.capacity?.available {
-            Text("\(gb(available)) libres")
-        }
-        if model.scanning {
-            Text(model.executing ? "Limpiando… \(min(1, model.progress).formatted(.percent.precision(.fractionLength(0))))"
-                                 : "Analizando… \(min(1, model.progress).formatted(.percent.precision(.fractionLength(0))))")
-            Button("Detener") { model.cancel() }
-        } else {
-            Button("Analizar y limpiar") { show(); model.requestScan() }
-        }
-        Divider()
-        Button("Abrir Espacio") { show() }
-        Button("Lo que más ocupa") { show(); NotificationCenter.default.post(name: .storageAutopilotSelectSection, object: SidebarItem.consumers) }
-        Button("Historial") { show(); NotificationCenter.default.post(name: .storageAutopilotSelectSection, object: SidebarItem.history) }
-        Divider()
-        SettingsLink { Text("Ajustes…") }
-        Button("Salir de Espacio") { NSApp.terminate(nil) }.keyboardShortcut("q")
-    }
-    private func show() {
-        openWindow(id: "home")
-        NSApp.activate(ignoringOtherApps: true)
-    }
-}
-
 struct MenuBarLabel: View {
     let model: AppModel
     var body: some View {
         if model.scanning {
-            Label(min(1, model.progress).formatted(.percent.precision(.fractionLength(0))), systemImage: "sparkles")
+            Label(model.progress > 0 ? min(1, model.progress).formatted(.percent.precision(.fractionLength(0))) : "…", systemImage: "sparkles")
         } else if let available = model.capacity?.available {
-            Label(ByteCountFormatter.string(fromByteCount: available, countStyle: .decimal), systemImage: available < Prefs.thresholdBytes ? "exclamationmark.triangle.fill" : "internaldrive")
+            Label("\((Double(available) / 1e9).formatted(.number.precision(.fractionLength(available < 10_000_000_000 ? 1 : 0)))) GB", systemImage: available < Prefs.thresholdBytes ? "exclamationmark.triangle.fill" : "internaldrive")
         } else {
             Label("Espacio", systemImage: "internaldrive")
         }

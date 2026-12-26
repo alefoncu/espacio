@@ -80,6 +80,21 @@ final class SmartCleaningTests: XCTestCase {
         XCTAssertTrue(leftovers.isEmpty)
     }
 
+    func testEmptyingTrashKeepsWhatArrivedAfterTheReview() async throws {
+        let root = try fixture()
+        let reviewed = try write(".Trash/old.bin", root: root)
+        let e = engine(root)
+        let items = e.discover().filter { $0.ruleIdentifier == RegenerableRule.trash.rawValue }
+        XCTAssertEqual(items.count, 1)
+        let review = CleaningReview(id: UUID(), kind: .regenerable, candidates: items, created: Date())
+        try await Task.sleep(for: .milliseconds(1200))
+        let late = try write(".Trash/late.bin", root: root)
+        let result = await e.execute(review)
+        XCTAssertEqual(result.completed, 1)
+        XCTAssertFalse(FileManager.default.fileExists(atPath: reviewed.path))
+        XCTAssertTrue(FileManager.default.fileExists(atPath: late.path), "Deleted something the person never saw")
+    }
+
     func testAppOpenedAfterReviewIsDeferred() async throws {
         let root = try fixture()
         let blob = try write("Library/Caches/com.example.late/blob", root: root)
